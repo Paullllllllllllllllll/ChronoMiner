@@ -194,7 +194,7 @@ def test_a_large_scan_is_capped_as_before(
             "openai",
             "gpt-5.6-luna",
             {"detail": "original"},
-            [(2480, 3509), (1654, 2341), (3509, 2480)],
+            [(2480, 3509), (1655, 2341), (3509, 2480)],
             None,
         ),
         (
@@ -215,7 +215,7 @@ def test_a_large_scan_is_capped_as_before(
             "anthropic",
             "claude-opus-4-7",
             {},
-            [(1622, 2295), (1622, 2296), (2295, 1622)],
+            [(1622, 2295), (1623, 2296), (2295, 1622)],
             None,
         ),
         (

@@ -1,5 +1,14 @@
 # Changelog
 
+- **v1.18.0** (29 November 2026) -- PyMuPDF moves from 1.28.2 to 2.2, and the
+  requirement becomes `PyMuPDF>=2.2,<3`. PyMuPDF 2.0 fixes CVE-2026-82035, a path
+  traversal in the font extraction of its command line, for which the 1.x line has
+  no fixed release; ChronoMiner never calls that path. PyMuPDF 2.x requires
+  new packages, so the lockfile adds pymupdf-layout, pymupdf4llm, onnxruntime,
+  networkx, psutil and tabulate with their dependencies. Its MuPDF rounds pixmap
+  edges outward, so a PDF page whose rendered width falls just above a whole pixel
+  comes out one pixel wider; the model size caps still hold, and the payload-sizing
+  test expects the new sizes. No source change.
 - **v1.17.0** (26 November 2026) -- A range in `{stem}_line_ranges.txt` can name
   context ranges on a `context (start, end), ...` line below it. Their lines are
   sent ahead of the chunk under a fixed note that they give no content to
