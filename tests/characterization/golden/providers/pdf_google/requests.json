@@ -117,7 +117,8 @@
         "thinking_budget": 1024,
         "timeout": 60.0,
         "top_k": null,
-        "top_p": 1.0
+        "top_p": 1.0,
+        "vertexai": false
       },
       "provider": "google"
     }

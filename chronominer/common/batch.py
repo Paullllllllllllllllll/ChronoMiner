@@ -65,6 +65,7 @@ __all__ = [
     "anthropic_client",
     "as_datetime",
     "as_plain_dict",
+    "check_google_environment",
     "count",
     "create_backend",
     "create_client",
@@ -1130,9 +1131,35 @@ def anthropic_client(
 GOOGLE_API_VERSION = "v1beta"
 """The Gemini Developer API version, the one ``ChatGoogleGenerativeAI`` sends.
 
-google-genai 3.0 moved its default to ``v1``, which serves no preview models.
-``GOOGLE_GENAI_API_VERSION``, when set, takes precedence.
+The Google clients always use the Developer API with an API key (see
+:func:`check_google_environment`). google-genai 3.0 moved its default to
+``v1``, which serves no preview models. ``GOOGLE_GENAI_API_VERSION``, when
+set, takes precedence, here as in ``ChatGoogleGenerativeAI``.
 """
+
+
+def check_google_environment() -> None:
+    """Refuse google-genai variables that leave the supported setup.
+
+    ``GOOGLE_GENAI_HTTP_CLIENT=httpx`` makes google-genai build httpx clients,
+    which carry none of the httpx2 transports and capture hooks the tools pass
+    in. ``GOOGLE_GENAI_USE_VERTEXAI`` or ``GOOGLE_GENAI_USE_ENTERPRISE`` set
+    to true selects Vertex AI, which ``ChatGoogleGenerativeAI`` passes on to
+    google-genai even when it is told ``vertexai=False``.
+    """
+    backend = os.environ.get("GOOGLE_GENAI_HTTP_CLIENT", "").strip().lower()
+    if backend == "httpx":
+        raise ValueError(
+            "GOOGLE_GENAI_HTTP_CLIENT=httpx is not supported: the Google clients "
+            "send through httpx2. Unset GOOGLE_GENAI_HTTP_CLIENT or set it to "
+            "httpx2."
+        )
+    for name in ("GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GENAI_USE_ENTERPRISE"):
+        if os.environ.get(name, "").strip().lower() in ("true", "1", "yes"):
+            raise ValueError(
+                f"{name} is not supported: the Google clients use the Gemini "
+                f"Developer API with an API key. Unset {name}."
+            )
 
 
 def google_client(
@@ -1141,9 +1168,10 @@ def google_client(
     timeout: float | None = None,
     http_client: httpx2.Client | None = None,
 ) -> Any:
-    """Return a ``google.genai.Client``; the SDK takes the timeout in ms."""
+    """Return a Developer API ``google.genai.Client``; the SDK takes ms timeouts."""
     from google import genai
 
+    check_google_environment()
     http_options: Any = {}
     if not os.environ.get("GOOGLE_GENAI_API_VERSION"):
         http_options["api_version"] = GOOGLE_API_VERSION
@@ -1152,5 +1180,5 @@ def google_client(
     if http_client is not None:
         http_options["httpx_client"] = http_client
     if not http_options:
-        return genai.Client(api_key=api_key)
-    return genai.Client(api_key=api_key, http_options=http_options)
+        return genai.Client(vertexai=False, api_key=api_key)
+    return genai.Client(vertexai=False, api_key=api_key, http_options=http_options)

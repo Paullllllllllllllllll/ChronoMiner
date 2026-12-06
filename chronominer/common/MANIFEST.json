@@ -2,7 +2,7 @@
   "algorithm": "sha256",
   "files": {
     "__init__.py": "2831f94666326b39fa039c3948cfde359744f871ea4bee96f678024858729c3d",
-    "batch.py": "b9a7c587a2f0261026ecf5244ad5f9ff4270e72588d8cb7e9b2d90abe9b22a2b",
+    "batch.py": "8e8e971c930f60c35a479298f93a759ac90e63f2a0c2a691810064e10c5562ac",
     "batch_anthropic.py": "5e94db2cc519eca7776ccda258905f6b5aa3f704b9eca7901f2f674b4f0e6fd6",
     "batch_google.py": "9511f22bc68d91c6ef78330fda8eac04fa66745f0fb880405b6d5b56e57c31a4",
     "batch_openai.py": "702fdf5a093479e8823ec7e693026242f72af1f9c604da7999733cfbff410a40",

@@ -14,7 +14,8 @@ request and response bodies reach its capture scope as they went over HTTP:
 ``ChatOpenAI`` takes them as ``http_client`` and ``http_async_client``;
 ``ChatAnthropic`` gets copies of its cached SDK clients on hooked httpx2
 clients; ``ChatGoogleGenerativeAI`` passes ``client_args`` to both httpx2
-clients of google-genai, with a transport that keeps async calls on httpx2.
+clients of google-genai, with a transport that keeps async calls on httpx2,
+and always selects the Gemini Developer API.
 The httpx2 clients of one model share one TLS context.
 """
 
@@ -31,6 +32,7 @@ from typing import TYPE_CHECKING, Any
 
 import httpx2
 
+from chronominer.common.batch import check_google_environment
 from chronominer.common.capture import (
     acapture_response,
     async_capture_hooks,
@@ -313,13 +315,15 @@ def _google(
         from langchain_google_genai import ChatGoogleGenerativeAI
     except ImportError:
         raise _missing("langchain-google-genai", "Google models") from None
+    check_google_environment()
     client_args = {
         "transport": EitherTransport(),
         "event_hooks": {"response": [capture_either]},
         **dict(kwargs.get("client_args") or {}),
     }
     return ChatGoogleGenerativeAI(
-        google_api_key=api_key, **{**kwargs, "client_args": client_args}
+        google_api_key=api_key,
+        **{**kwargs, "vertexai": False, "client_args": client_args},
     )
 
 

@@ -17,7 +17,8 @@
           "http_options": {
             "api_version": "v1beta",
             "timeout": 60000
-          }
+          },
+          "vertexai": false
         },
         "provider": "google"
       }

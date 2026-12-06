@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from langchain_anthropic import ChatAnthropic
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -58,6 +60,17 @@ def test_google_ids_from_the_model_flag_reach_the_google_client(name: str) -> No
     assert detect_capabilities(name).provider_name == "google"
     model = build_chat_model(spec.model, settings())
     assert type(model) is ChatGoogleGenerativeAI
+
+
+def test_google_models_use_the_developer_api_and_refuse_vertex(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    spec = model_spec("gemini-3-flash", "google")
+    model: Any = build_chat_model(spec, settings())
+    assert model._use_vertexai is False
+    monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
+    with pytest.raises(ValueError, match="Unset GOOGLE_GENAI_USE_VERTEXAI"):
+        build_chat_model(spec, settings())
 
 
 def test_an_explicit_prefix_still_wins_over_detection() -> None:

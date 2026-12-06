@@ -128,6 +128,7 @@ IMAGES_GOOGLE_SCHEMA: dict[str, Any] = {
         "timeout": 900.0,
         "top_k": None,
         "top_p": 1.0,
+        "vertexai": False,
     },
     "provider": "google",
 }

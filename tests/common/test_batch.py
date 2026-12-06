@@ -296,6 +296,9 @@ class TestClients:
         calls: list[dict[str, Any]] = []
         monkeypatch.setattr(genai, "Client", lambda **kwargs: calls.append(kwargs))
         monkeypatch.delenv("GOOGLE_GENAI_API_VERSION", raising=False)
+        monkeypatch.setenv("GOOGLE_GENAI_HTTP_CLIENT", "httpx2")
+        monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "false")
+        monkeypatch.delenv("GOOGLE_GENAI_USE_ENTERPRISE", raising=False)
         create_client("google", "gk-test", timeout=2.5)
         create_client("google", "gk-test")
         http = httpx.Client()
@@ -303,12 +306,28 @@ class TestClients:
         monkeypatch.setenv("GOOGLE_GENAI_API_VERSION", "v1")
         create_client("google", "gk-test")
         beta = {"api_version": "v1beta"}
+        key = {"vertexai": False, "api_key": "gk-test"}
         assert calls == [
-            {"api_key": "gk-test", "http_options": {**beta, "timeout": 2500}},
-            {"api_key": "gk-test", "http_options": beta},
-            {"api_key": "gk-test", "http_options": {**beta, "httpx_client": http}},
-            {"api_key": "gk-test"},
+            {**key, "http_options": {**beta, "timeout": 2500}},
+            {**key, "http_options": beta},
+            {**key, "http_options": {**beta, "httpx_client": http}},
+            key,
         ]
+
+    @pytest.mark.parametrize(
+        ("name", "value"),
+        [
+            ("GOOGLE_GENAI_HTTP_CLIENT", " HTTPX "),
+            ("GOOGLE_GENAI_USE_VERTEXAI", "true"),
+            ("GOOGLE_GENAI_USE_ENTERPRISE", "1"),
+        ],
+    )
+    def test_google_client_refuses_an_unsupported_setup(
+        self, monkeypatch: pytest.MonkeyPatch, name: str, value: str
+    ) -> None:
+        monkeypatch.setenv(name, value)
+        with pytest.raises(ValueError, match=f"Unset {name}"):
+            create_client("google", "gk-test")
 
     @pytest.mark.parametrize("provider", ["openai", "anthropic"])
     def test_given_http_client_is_used(self, provider: str) -> None:

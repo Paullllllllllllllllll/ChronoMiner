@@ -1,5 +1,13 @@
 # Changelog
 
+- **v1.20.1** (6 December 2026) -- The Google clients now state the setup they
+  support, the Gemini Developer API with an API key sent through `httpx2`. Batch and
+  chat clients pass `vertexai=False`, and both refuse `GOOGLE_GENAI_HTTP_CLIENT=httpx`
+  and a true `GOOGLE_GENAI_USE_VERTEXAI` or `GOOGLE_GENAI_USE_ENTERPRISE` with an
+  error naming the variable; before, these settings silently skipped the capture
+  hooks or sent requests to Vertex AI. The characterization tests clear these
+  variables, so the goldens no longer depend on the machine. The `common/` files
+  match ChronoTranscriber v1.19.1.
 - **v1.20.0** (6 December 2026) -- Moved to the next majors of the provider SDKs:
   `openai` 3.65, `anthropic` 2.17 and `google-genai` 3.7 with
   `langchain-google-genai` 4.5.4. The three SDKs now send through `httpx2`, so the
