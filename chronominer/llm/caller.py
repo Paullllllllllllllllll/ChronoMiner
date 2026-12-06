@@ -40,7 +40,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-import httpx
+import httpx2
 
 from chronominer import ext
 from chronominer.common.capture import HttpAttempt
@@ -131,9 +131,9 @@ class PageTimeoutError(Exception):
 
 
 def _is_read_timeout(exc: BaseException) -> bool:
-    """Whether ``exc`` or a cause is an ``httpx.ReadTimeout``.
+    """Whether ``exc`` or a cause is an ``httpx2.ReadTimeout``.
 
-    The provider SDKs raise their timeout errors from the httpx error, so a
+    The provider SDKs raise their timeout errors from the httpx2 error, so a
     read timeout, a request sent and not answered in time, shows in the
     chain; connect and pool timeouts do not count.
     """
@@ -141,7 +141,7 @@ def _is_read_timeout(exc: BaseException) -> bool:
     for _ in range(20):
         if current is None:
             return False
-        if isinstance(current, httpx.ReadTimeout):
+        if isinstance(current, httpx2.ReadTimeout):
             return True
         current = current.__cause__ or current.__context__
     return False

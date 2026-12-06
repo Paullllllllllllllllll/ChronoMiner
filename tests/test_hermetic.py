@@ -87,7 +87,7 @@ class TestNetworkGuard:
         """The Windows proactor loop bypasses socket.connect; resolution does not."""
         import asyncio
 
-        import httpx
+        import httpx2 as httpx
 
         async def fetch() -> None:
             async with httpx.AsyncClient() as client:

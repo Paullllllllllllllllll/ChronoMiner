@@ -25,6 +25,7 @@ from __future__ import annotations
 import importlib
 import json
 import logging
+import os
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -32,7 +33,7 @@ from datetime import UTC, datetime
 from enum import Enum
 from typing import Any, ClassVar, Literal, TypeVar
 
-import httpx
+import httpx2
 
 from .http_timeouts import build_httpx_timeout
 from .responses import ResponseOutcome
@@ -527,7 +528,7 @@ def _http_status(value: Any) -> int | None:
 
 
 def status_code_of(exc: BaseException) -> int | None:
-    """Return the HTTP status an SDK or httpx error carries, if any."""
+    """Return the HTTP status an SDK or httpx2 error carries, if any."""
     for name in ("status_code", "code"):
         status = _http_status(getattr(exc, name, None))
         if status is not None:
@@ -993,7 +994,7 @@ def create_backend(
 
 
 EventHooks = Mapping[str, Sequence[Callable[[Any], Any]]]
-"""httpx ``event_hooks``: hook lists under ``"request"`` and ``"response"``."""
+"""httpx2 ``event_hooks``: hook lists under ``"request"`` and ``"response"``."""
 
 
 def create_client(
@@ -1002,7 +1003,7 @@ def create_client(
     *,
     timeout: float | None = None,
     connect_timeout: float | None = None,
-    http_client: httpx.Client | None = None,
+    http_client: httpx2.Client | None = None,
     event_hooks: EventHooks | None = None,
 ) -> Any:
     """Return an SDK client for ``provider`` with an explicit key.
@@ -1010,8 +1011,8 @@ def create_client(
     ``timeout`` is the read timeout in seconds (None keeps the SDK default);
     ``connect_timeout`` applies to OpenAI and Anthropic, whose clients take
     per-phase timeouts. Google takes a single timeout. ``http_client``
-    replaces the SDK's own httpx client; ``event_hooks`` are added to the
-    httpx client the SDK client sends through (see :func:`add_event_hooks`).
+    replaces the SDK's own httpx2 client; ``event_hooks`` are added to the
+    httpx2 client the SDK client sends through (see :func:`add_event_hooks`).
     """
     name = _normalized(provider)
     client: Any
@@ -1036,8 +1037,8 @@ def create_client(
     return client
 
 
-def sdk_http_client(client: Any) -> httpx.Client | None:
-    """Return the sync httpx client an SDK client sends through, if found.
+def sdk_http_client(client: Any) -> httpx2.Client | None:
+    """Return the sync httpx2 client an SDK client sends through, if found.
 
     OpenAI and Anthropic clients hold it as ``_client``, a google-genai
     client as ``_api_client._httpx_client``.
@@ -1046,20 +1047,20 @@ def sdk_http_client(client: Any) -> httpx.Client | None:
         target: Any = client
         for name in path:
             target = getattr(target, name, None)
-        if isinstance(target, httpx.Client):
+        if isinstance(target, httpx2.Client):
             return target
     return None
 
 
 def add_event_hooks(client: Any, hooks: EventHooks) -> bool:
-    """Add *hooks* once to an httpx client or to an SDK client's httpx client.
+    """Add *hooks* once to an httpx2 client or to an SDK client's httpx2 client.
 
-    Returns False when no httpx client is found (a stand-in client), in
+    Returns False when no httpx2 client is found (a stand-in client), in
     which case nothing changes.
     """
-    target = client if isinstance(client, httpx.Client) else sdk_http_client(client)
+    target = client if isinstance(client, httpx2.Client) else sdk_http_client(client)
     if target is None:
-        logger.debug("No httpx client found on %s", type(client).__name__)
+        logger.debug("No httpx2 client found on %s", type(client).__name__)
         return False
     merged = {event: list(found) for event, found in target.event_hooks.items()}
     for event, added in hooks.items():
@@ -1072,7 +1073,7 @@ def add_event_hooks(client: Any, hooks: EventHooks) -> bool:
 def _httpx_kwargs(
     timeout: float | None,
     connect_timeout: float | None,
-    http_client: httpx.Client | None = None,
+    http_client: httpx2.Client | None = None,
 ) -> dict[str, Any]:
     kwargs: dict[str, Any] = {}
     if timeout is not None:
@@ -1091,7 +1092,7 @@ def openai_client(
     *,
     timeout: float | None = None,
     connect_timeout: float | None = None,
-    http_client: httpx.Client | None = None,
+    http_client: httpx2.Client | None = None,
 ) -> Any:
     """Return an ``openai.OpenAI`` client."""
     from openai import OpenAI
@@ -1101,31 +1102,51 @@ def openai_client(
     )
 
 
+ANTHROPIC_API_VERSION = "2023-06-01"
+"""The ``anthropic-version`` of batch requests, the one ``ChatAnthropic`` sends.
+
+The SDK's default since anthropic 2.0, ``2026-10-21``, refuses ``temperature``,
+``top_p`` and ``top_k``, which the request bodies carry for older models.
+"""
+
+
 def anthropic_client(
     api_key: str,
     *,
     timeout: float | None = None,
     connect_timeout: float | None = None,
-    http_client: httpx.Client | None = None,
+    http_client: httpx2.Client | None = None,
 ) -> Any:
-    """Return an ``anthropic.Anthropic`` client."""
+    """Return an ``anthropic.Anthropic`` client on :data:`ANTHROPIC_API_VERSION`."""
     from anthropic import Anthropic
 
     return Anthropic(
-        api_key=api_key, **_httpx_kwargs(timeout, connect_timeout, http_client)
+        api_key=api_key,
+        default_headers={"anthropic-version": ANTHROPIC_API_VERSION},
+        **_httpx_kwargs(timeout, connect_timeout, http_client),
     )
+
+
+GOOGLE_API_VERSION = "v1beta"
+"""The Gemini Developer API version, the one ``ChatGoogleGenerativeAI`` sends.
+
+google-genai 3.0 moved its default to ``v1``, which serves no preview models.
+``GOOGLE_GENAI_API_VERSION``, when set, takes precedence.
+"""
 
 
 def google_client(
     api_key: str,
     *,
     timeout: float | None = None,
-    http_client: httpx.Client | None = None,
+    http_client: httpx2.Client | None = None,
 ) -> Any:
     """Return a ``google.genai.Client``; the SDK takes the timeout in ms."""
     from google import genai
 
     http_options: Any = {}
+    if not os.environ.get("GOOGLE_GENAI_API_VERSION"):
+        http_options["api_version"] = GOOGLE_API_VERSION
     if timeout is not None:
         http_options["timeout"] = int(timeout * 1000)
     if http_client is not None:

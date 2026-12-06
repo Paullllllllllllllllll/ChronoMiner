@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2 as httpx
 import pymupdf
 import pytest
 
@@ -369,7 +369,7 @@ def test_a_stopped_classify_run_records_nothing_and_a_rerun_classifies(
 
     real = httpx.AsyncClient
     monkeypatch.setattr(
-        decision_model.httpx,
+        decision_model.httpx2,
         "AsyncClient",
         lambda *a, **k: real(transport=httpx.MockTransport(handler)),
     )

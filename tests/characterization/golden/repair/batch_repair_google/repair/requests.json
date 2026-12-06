@@ -48,6 +48,7 @@
         "kwargs": {
           "api_key": "<env:GOOGLE_API_KEY>",
           "http_options": {
+            "api_version": "v1beta",
             "timeout": 60000
           }
         },

@@ -16,7 +16,7 @@ import contextlib
 import os
 from typing import Final
 
-import httpx
+import httpx2
 
 from chronominer import ext
 from chronominer.common.capture import async_capture_hooks
@@ -57,7 +57,7 @@ class DecisionModel:
         variables = ext.key_variables(self.dialect, kind=KIND, settings=settings)
         if variables and not any(os.environ.get(name) for name in variables):
             raise OSError(f"the decision model needs the key variable {variables[0]}")
-        self._http = httpx.AsyncClient(
+        self._http = httpx2.AsyncClient(
             timeout=settings.decisions.timeout_s, event_hooks=async_capture_hooks()
         )
         self._clients: dict[str, DecisionClient] = {}

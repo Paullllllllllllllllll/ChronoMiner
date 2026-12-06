@@ -48,6 +48,9 @@
       {
         "kwargs": {
           "api_key": "<env:ANTHROPIC_API_KEY>",
+          "default_headers": {
+            "anthropic-version": "2023-06-01"
+          },
           "timeout": {
             "httpx.Timeout": {
               "connect": 10.0,
@@ -63,6 +66,7 @@
         "kwargs": {
           "api_key": "<env:GOOGLE_API_KEY>",
           "http_options": {
+            "api_version": "v1beta",
             "timeout": 60000
           }
         },

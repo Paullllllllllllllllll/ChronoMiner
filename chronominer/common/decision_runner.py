@@ -376,7 +376,7 @@ class DecisionRunner:
             MalformedAnswer: The answers stayed invalid on every allowed try.
             RunStopped: The provider serves no further calls of this run.
             Exception: The last error of a call that failed after its retries,
-                such as ``httpx.HTTPError`` or the seam's ``OSError``.
+                such as ``httpx2.HTTPError`` or the seam's ``OSError``.
         """
         units = request.units
         name = label or (

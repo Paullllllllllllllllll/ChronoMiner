@@ -1,19 +1,19 @@
-"""Per-phase httpx timeouts for OpenAI-compatible clients.
+"""Per-phase httpx2 timeouts for OpenAI-compatible clients.
 
-A scalar timeout handed to an httpx-backed client applies to all four phases
+A scalar timeout handed to an httpx2-backed client applies to all four phases
 (connect, read, write, pool), so a long read budget also becomes the connect
 budget. :func:`build_httpx_timeout` puts the configured value on the read phase
 only and gives connect, write and pool their own, shorter budgets.
 
 The Anthropic and Google LangChain wrappers require a plain float timeout and
-should not receive an :class:`httpx.Timeout`.
+should not receive an :class:`httpx2.Timeout`.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-import httpx
+import httpx2
 
 DEFAULT_CONNECT_TIMEOUT = 10.0
 DEFAULT_WRITE_TIMEOUT = 30.0
@@ -43,8 +43,8 @@ def build_httpx_timeout(
     connect: Any = DEFAULT_CONNECT_TIMEOUT,
     write: Any = DEFAULT_WRITE_TIMEOUT,
     pool: Any = DEFAULT_POOL_TIMEOUT,
-) -> httpx.Timeout | None:
-    """Build an :class:`httpx.Timeout` whose read phase is ``read_timeout``.
+) -> httpx2.Timeout | None:
+    """Build an :class:`httpx2.Timeout` whose read phase is ``read_timeout``.
 
     Args:
         read_timeout: The request timeout in seconds, or ``None`` to keep the
@@ -64,8 +64,8 @@ def build_httpx_timeout(
     write = _positive_float(write, DEFAULT_WRITE_TIMEOUT)
     pool = _positive_float(pool, DEFAULT_POOL_TIMEOUT)
 
-    # The positional argument is httpx's default, which the read phase inherits.
-    return httpx.Timeout(float(read_timeout), connect=connect, write=write, pool=pool)
+    # The positional argument is httpx2's default, which the read phase inherits.
+    return httpx2.Timeout(float(read_timeout), connect=connect, write=write, pool=pool)
 
 
 __all__ = [

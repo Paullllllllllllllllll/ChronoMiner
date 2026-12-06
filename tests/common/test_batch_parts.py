@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import anthropic
-import httpx
+import httpx2 as httpx
 import openai
 import pytest
 from anthropic.types.messages import MessageBatch

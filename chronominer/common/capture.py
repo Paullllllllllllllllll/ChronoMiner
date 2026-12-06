@@ -1,7 +1,7 @@
 """Verbatim provider requests and responses captured at the HTTP transport.
 
 A pipeline opens one :func:`capture_attempt` scope per provider attempt. The
-hooks installed on every httpx client hand each request body, as it goes over
+hooks installed on every httpx2 client hand each request body, as it goes over
 the wire, and each response body, as it came over the wire, to the scope of
 the current attempt, which a context variable holds; outside a scope nothing
 is captured. Scopes stay separate per asyncio task and follow
@@ -31,7 +31,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
-import httpx
+import httpx2
 from langchain_core.exceptions import (
     ContextOverflowError,
     LangChainException,
@@ -126,14 +126,14 @@ def capture_attempt() -> Iterator[CaptureScope]:
         _SCOPE.reset(token)
 
 
-def _elapsed(response: httpx.Response) -> float | None:
+def _elapsed(response: httpx2.Response) -> float | None:
     try:
         return response.elapsed.total_seconds()
     except RuntimeError:
         return None
 
 
-def _store(scope: CaptureScope, response: httpx.Response) -> None:
+def _store(scope: CaptureScope, response: httpx2.Response) -> None:
     scope.add(
         CapturedResponse(
             status=response.status_code,
@@ -145,8 +145,8 @@ def _store(scope: CaptureScope, response: httpx.Response) -> None:
     )
 
 
-def capture_response(response: httpx.Response) -> None:
-    """Response hook for ``httpx.Client``: read the body into the current scope."""
+def capture_response(response: httpx2.Response) -> None:
+    """Response hook for ``httpx2.Client``: read the body into the current scope."""
     scope = _SCOPE.get()
     if scope is None:
         return
@@ -154,8 +154,8 @@ def capture_response(response: httpx.Response) -> None:
     _store(scope, response)
 
 
-async def acapture_response(response: httpx.Response) -> None:
-    """Response hook for ``httpx.AsyncClient``: read the body into the scope."""
+async def acapture_response(response: httpx2.Response) -> None:
+    """Response hook for ``httpx2.AsyncClient``: read the body into the scope."""
     scope = _SCOPE.get()
     if scope is None:
         return
@@ -163,7 +163,7 @@ async def acapture_response(response: httpx.Response) -> None:
     _store(scope, response)
 
 
-def capture_request(request: httpx.Request) -> None:
+def capture_request(request: httpx2.Request) -> None:
     """Request hook, and transport call: keep the body in the current scope.
 
     A streamed body, not yet read, is left alone.
@@ -173,31 +173,31 @@ def capture_request(request: httpx.Request) -> None:
         return
     try:
         body = request.content
-    except httpx.RequestNotRead:
+    except httpx2.RequestNotRead:
         return
     scope.sent(body)
 
 
-async def acapture_request(request: httpx.Request) -> None:
-    """Request hook for ``httpx.AsyncClient``: see :func:`capture_request`."""
+async def acapture_request(request: httpx2.Request) -> None:
+    """Request hook for ``httpx2.AsyncClient``: see :func:`capture_request`."""
     capture_request(request)
 
 
 def capture_hooks() -> dict[str, list[Callable[..., None]]]:
-    """Return ``event_hooks`` for an ``httpx.Client`` that capture the traffic."""
+    """Return ``event_hooks`` for an ``httpx2.Client`` that capture the traffic."""
     return {"request": [capture_request], "response": [capture_response]}
 
 
 def async_capture_hooks() -> dict[str, list[Callable[..., Awaitable[None]]]]:
-    """Return ``event_hooks`` for an ``httpx.AsyncClient`` that capture it."""
+    """Return ``event_hooks`` for an ``httpx2.AsyncClient`` that capture it."""
     return {"request": [acapture_request], "response": [acapture_response]}
 
 
-def install_capture(client: httpx.Client | httpx.AsyncClient) -> None:
+def install_capture(client: httpx2.Client | httpx2.AsyncClient) -> None:
     """Add the matching capture hooks to *client* once."""
     wanted: dict[str, list[Any]] = (
         dict(async_capture_hooks())
-        if isinstance(client, httpx.AsyncClient)
+        if isinstance(client, httpx2.AsyncClient)
         else dict(capture_hooks())
     )
     hooks = {event: list(found) for event, found in client.event_hooks.items()}
@@ -388,19 +388,19 @@ def carry_prompt_feedback(response: Any, body: bytes | str | None) -> None:
 _MAX_CAUSES = 20
 
 
-def transport_cause(error: BaseException) -> httpx.TransportError | None:
-    """Return the httpx transport error that caused *error*, or None.
+def transport_cause(error: BaseException) -> httpx2.TransportError | None:
+    """Return the httpx2 transport error that caused *error*, or None.
 
     An SDK wraps a transport failure in a class of its own, whose name and
     message do not say which phase failed: a read, pool, connect or write
     timeout, a refused connection or a dropped one. The first
-    :class:`httpx.TransportError` among the causes says it. An *error* that
+    :class:`httpx2.TransportError` among the causes says it. An *error* that
     is a transport error itself has no such cause.
     """
     seen: set[int] = set()
     current = error.__cause__ or error.__context__
     while current is not None and id(current) not in seen and len(seen) < _MAX_CAUSES:
-        if isinstance(current, httpx.TransportError):
+        if isinstance(current, httpx2.TransportError):
             return current
         seen.add(id(current))
         current = current.__cause__ or current.__context__
@@ -412,9 +412,11 @@ def error_text(error: BaseException) -> str:
 
     The cause (:func:`transport_cause`) is added as ``(cause:
     httpx.ReadTimeout)``, with the cause's own message where it has one.
+    httpx2 keeps the class names of httpx, and the stored prefix stays
+    ``httpx.``.
     """
     text = str(error)
-    if isinstance(error, httpx.TransportError):
+    if isinstance(error, httpx2.TransportError):
         return text
     cause = transport_cause(error)
     if cause is None:

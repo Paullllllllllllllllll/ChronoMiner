@@ -190,7 +190,7 @@ class ChunkDecider(DecisionModel):
 
         Raises:
             MalformedAnswer: An answer does not fit its question.
-            httpx.HTTPError: A request failed after the retries.
+            httpx2.HTTPError: A request failed after the retries.
             RunStopped: The provider serves no further calls of this run;
                 the requests in flight finish first.
         """

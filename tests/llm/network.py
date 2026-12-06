@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-import httpx
+import httpx2 as httpx
 import pytest
 
 from chronominer.common.capture import AttemptRecord, current_scope
@@ -55,7 +55,8 @@ class MockNetwork:
         )
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> MockNetwork:
-        mock = httpx.MockTransport(self.handle)
+        # Looked up per request, so that a test may replace ``handle``.
+        mock = httpx.MockTransport(lambda request: self.handle(request))
 
         def handle_request(
             transport: httpx.HTTPTransport, request: httpx.Request

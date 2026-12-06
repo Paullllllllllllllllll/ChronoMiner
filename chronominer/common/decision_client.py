@@ -1,9 +1,9 @@
-"""Send decision requests over an injected ``httpx`` client.
+"""Send decision requests over an injected ``httpx2`` client.
 
 :class:`DecisionClient` posts one :func:`~.decisions.request_body` to the
 dialect's endpoint and returns the parsed answers. It does not retry:
 ``retry.call_with_retry`` is the single retry authority and classifies the
-``httpx`` errors this client lets through. The caller owns the HTTP client, so
+``httpx2`` errors this client lets through. The caller owns the HTTP client, so
 the capture hooks installed on it record every call. The key travels only in
 the Authorization header and appears in no repr.
 """
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-import httpx
+import httpx2
 
 from .decisions import (
     ENDPOINTS,
@@ -28,7 +28,7 @@ from .decisions import (
 __all__ = ["DecisionClient", "DecisionStatusError"]
 
 
-class DecisionStatusError(httpx.HTTPStatusError):
+class DecisionStatusError(httpx2.HTTPStatusError):
     """An error status from a decision endpoint, readable by the retry ladder."""
 
     @property
@@ -46,7 +46,7 @@ class DecisionClient:
 
     def __init__(
         self,
-        http: httpx.AsyncClient,
+        http: httpx2.AsyncClient,
         *,
         dialect: Dialect,
         api_key: str,
@@ -72,7 +72,7 @@ class DecisionClient:
 
         Raises:
             DecisionStatusError: The endpoint answered with an error status.
-            httpx.TransportError: The request did not complete.
+            httpx2.TransportError: The request did not complete.
             MalformedAnswer: The response does not answer the questions.
             ValueError: The request itself is invalid (see ``request_body``).
         """
@@ -82,7 +82,7 @@ class DecisionClient:
             json=body,
             headers=self._headers,
             timeout=(
-                httpx.USE_CLIENT_DEFAULT if self._timeout is None else self._timeout
+                httpx2.USE_CLIENT_DEFAULT if self._timeout is None else self._timeout
             ),
         )
         if response.is_error:

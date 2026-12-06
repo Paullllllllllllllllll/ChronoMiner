@@ -19,7 +19,7 @@ import json
 import logging
 from typing import Any
 
-import httpx
+import httpx2
 
 from .batch import (
     BatchBackend,
@@ -188,12 +188,12 @@ def _captured_results(decoder: Any, captured: list[CapturedResponse]) -> str | N
     """
     response = getattr(decoder, "http_response", None)
     request = getattr(response, "request", None)
-    url = str(request.url) if isinstance(request, httpx.Request) else None
+    url = str(request.url) if isinstance(request, httpx2.Request) else None
     for found in reversed(captured):
         if found.method != "GET" or not 200 <= found.status < 300:
             continue
         if found.url == url or (
-            url is None and httpx.URL(found.url).path.endswith("/results")
+            url is None and httpx2.URL(found.url).path.endswith("/results")
         ):
             return found.text
     return None

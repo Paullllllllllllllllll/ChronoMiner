@@ -1,5 +1,14 @@
 # Changelog
 
+- **v1.20.0** (6 December 2026) -- Moved to the next majors of the provider SDKs:
+  `openai` 3.65, `anthropic` 2.17 and `google-genai` 3.7 with
+  `langchain-google-genai` 4.5.4. The three SDKs now send through `httpx2`, so the
+  shared clients, capture hooks, timeouts and retry classification use `httpx2`
+  in place of `httpx`. Batch requests pin the Anthropic API version 2023-06-01,
+  which still accepts `temperature`, `top_p` and `top_k` for older models, and the
+  Gemini API version `v1beta`, which serves the preview models; both match what
+  the LangChain chat classes send. Anthropic's schema transform now drops the
+  `type` beside an `enum`. The `common/` files match ChronoTranscriber v1.19.0.
 - **v1.19.0** (6 December 2026) -- Upgraded dependencies within their current majors
   and raised the matching floors: `langchain-core` 1.9.1, `langchain-openai` 1.8.7,
   `langchain-anthropic` 1.9.0, `pydantic` 2.14.4 and `httpx` 0.29.0, plus the dev

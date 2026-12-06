@@ -13,7 +13,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2 as httpx
 import pytest
 
 from chronominer import __main__ as entry
@@ -65,7 +65,7 @@ class Gate:
         """Route every decision request of the test to :meth:`handler`."""
         real = httpx.AsyncClient
         monkeypatch.setattr(
-            decision_model.httpx,
+            decision_model.httpx2,
             "AsyncClient",
             lambda *a, **k: real(transport=httpx.MockTransport(self.handler)),
         )

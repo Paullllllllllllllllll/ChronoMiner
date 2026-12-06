@@ -241,7 +241,8 @@ def test_anthropic_nullable_fields_keep_null_with_their_keywords() -> None:
     assert rating["anyOf"][0]["type"] == "integer"
     assert rating["description"] == "Use null if unknown."
     assert "minimum: 1" in rating["anyOf"][0]["description"]
-    assert kind["anyOf"] == [{"type": "string", "enum": ["a", "b"]}, {"type": "null"}]
+    # The SDK's transform_schema drops the type beside an enum (anthropic 2.x).
+    assert kind["anyOf"] == [{"enum": ["a", "b"]}, {"type": "null"}]
 
 
 @pytest.mark.parametrize(

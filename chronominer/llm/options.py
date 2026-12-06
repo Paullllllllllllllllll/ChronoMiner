@@ -7,7 +7,7 @@ request parameters (:func:`request_kwargs`) every batch body carries and
 every synchronous chat model takes as constructor kwargs
 (:func:`constructor_kwargs`), together with what the provider's LangChain
 class needs beyond them, the API key excepted: the model, timeouts
-(per-phase httpx timeouts for OpenAI-compatible clients, a number for
+(per-phase httpx2 timeouts for OpenAI-compatible clients, a number for
 Anthropic and Google), OpenAI's Responses API and ``disabled_params``,
 OpenRouter's base URL and headers, a custom endpoint's ``base_url``.
 

@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
-import httpx
+import httpx2 as httpx
 import pytest
 
 from chronominer.common import batch as batch_module
@@ -282,6 +282,7 @@ class TestClients:
         client = create_client("anthropic", "ak-test", timeout=60)
         assert client.api_key == "ak-test"
         assert client.timeout.read == 60
+        assert client.default_headers["anthropic-version"] == "2023-06-01"
 
     def test_client_without_timeout_keeps_sdk_default(self) -> None:
         from openai import OpenAI
@@ -294,14 +295,19 @@ class TestClients:
 
         calls: list[dict[str, Any]] = []
         monkeypatch.setattr(genai, "Client", lambda **kwargs: calls.append(kwargs))
+        monkeypatch.delenv("GOOGLE_GENAI_API_VERSION", raising=False)
         create_client("google", "gk-test", timeout=2.5)
         create_client("google", "gk-test")
         http = httpx.Client()
         create_client("google", "gk-test", http_client=http)
+        monkeypatch.setenv("GOOGLE_GENAI_API_VERSION", "v1")
+        create_client("google", "gk-test")
+        beta = {"api_version": "v1beta"}
         assert calls == [
-            {"api_key": "gk-test", "http_options": {"timeout": 2500}},
+            {"api_key": "gk-test", "http_options": {**beta, "timeout": 2500}},
+            {"api_key": "gk-test", "http_options": beta},
+            {"api_key": "gk-test", "http_options": {**beta, "httpx_client": http}},
             {"api_key": "gk-test"},
-            {"api_key": "gk-test", "http_options": {"httpx_client": http}},
         ]
 
     @pytest.mark.parametrize("provider", ["openai", "anthropic"])

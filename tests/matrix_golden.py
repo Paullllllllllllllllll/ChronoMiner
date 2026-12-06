@@ -19,7 +19,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2 as httpx
 
 UPDATE_ENV = "CM_UPDATE_GOLDEN"
 LONG_TEXT = 200

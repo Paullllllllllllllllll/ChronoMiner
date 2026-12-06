@@ -15,7 +15,7 @@ import json
 from typing import Any
 
 import google.genai._api_client as genai_api_client
-import httpx
+import httpx2 as httpx
 import pytest
 from langchain_core.messages import HumanMessage, SystemMessage
 

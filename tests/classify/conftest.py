@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2 as httpx
 import pytest
 
 from chronominer import __main__ as entry
@@ -83,7 +83,7 @@ def server(monkeypatch: pytest.MonkeyPatch) -> DecisionServer:
     def client(*args: Any, **kwargs: Any) -> httpx.AsyncClient:
         return real(transport=httpx.MockTransport(fake.handler))
 
-    monkeypatch.setattr(decision_model.httpx, "AsyncClient", client)
+    monkeypatch.setattr(decision_model.httpx2, "AsyncClient", client)
     return fake
 
 

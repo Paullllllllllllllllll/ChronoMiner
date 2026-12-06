@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
-import httpx
+import httpx2
 
 from chronominer.classify.plan import (
     BLOCKED,
@@ -809,7 +809,7 @@ class _Classify:
                 store, rows, lease=lease, seen_doc_id=context.seen_doc_id
             )
             tally.asked += count
-        except (httpx.HTTPError, MalformedAnswer, OSError) as exc:
+        except (httpx2.HTTPError, MalformedAnswer, OSError) as exc:
             tally.failed += count
             units = f"{request.units[0].locator}..{request.units[-1].locator}"
             message = f"{units}: {str(exc) or type(exc).__name__}"

@@ -35,7 +35,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 
 from chronominer.common.decisions import MalformedAnswer
 from chronominer.common.sqlite import read
@@ -621,7 +621,7 @@ class Extractor:
         share.expect(len(needed))
         try:
             decisions = await decider.classify(handle.name, chunks(), share)
-        except (httpx.HTTPError, MalformedAnswer, OSError) as exc:
+        except (httpx2.HTTPError, MalformedAnswer, OSError) as exc:
             self.job.events.warning(
                 f"The decision pre-pass failed for '{handle.name}' ({exc}); "
                 "its chunks are extracted without it."

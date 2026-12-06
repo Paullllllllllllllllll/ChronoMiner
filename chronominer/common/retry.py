@@ -1,7 +1,7 @@
 """Error classification, backoff policy and the async retry ladder.
 
 Provider SDKs wrap transport failures (an ``APIConnectionError`` raised from
-an ``httpx.ConnectError``) and some carry the HTTP status only on a wrapped
+an ``httpx2.ConnectError``) and some carry the HTTP status only on a wrapped
 cause, so the classifier walks the ``__cause__``/``__context__`` chain.
 Timeouts are decided before connection failures and both before the HTTP
 status, so a gateway timeout with a 5xx status counts as a timeout.
@@ -33,7 +33,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import Any, Protocol, TypeVar
 
-import httpx
+import httpx2
 
 from .responses import stop_of
 from .usage import Usage, usage_from_exception
@@ -188,10 +188,10 @@ _CONNECTION_RE = re.compile(
     r"connection (?:error|reset|refused|aborted)|connecterror", re.IGNORECASE
 )
 _CONNECTION_TYPES: tuple[type[BaseException], ...] = (
-    httpx.NetworkError,
-    httpx.RemoteProtocolError,
-    httpx.ProxyError,
-    httpx.TimeoutException,
+    httpx2.NetworkError,
+    httpx2.RemoteProtocolError,
+    httpx2.ProxyError,
+    httpx2.TimeoutException,
     ssl.SSLError,
     ConnectionError,
 )
@@ -217,11 +217,11 @@ def is_timeout_error(exc: BaseException) -> bool:
     """Whether ``exc`` or a cause is a request timeout.
 
     Narrower than :func:`is_connection_error`: a timed-out request may have
-    been billed without returning usage. Matches ``httpx.TimeoutException``,
+    been billed without returning usage. Matches ``httpx2.TimeoutException``,
     the builtin ``TimeoutError`` and SDK timeout classes by name.
     """
     return any(
-        isinstance(current, httpx.TimeoutException | TimeoutError)
+        isinstance(current, httpx2.TimeoutException | TimeoutError)
         or type(current).__name__ in _TIMEOUT_CLASS_NAMES
         for current in _chain(exc)
     )
@@ -231,7 +231,7 @@ def is_connection_error(exc: BaseException) -> bool:
     """Whether ``exc`` or a cause is a transport failure (timeouts included).
 
     Network, remote-protocol, proxy and TLS failures count;
-    ``httpx.UnsupportedProtocol`` and ``httpx.LocalProtocolError`` do not,
+    ``httpx2.UnsupportedProtocol`` and ``httpx2.LocalProtocolError`` do not,
     since they are configuration or programming errors.
     """
     return any(isinstance(current, _CONNECTION_TYPES) for current in _chain(exc))
