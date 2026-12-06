@@ -1,5 +1,23 @@
 # Changelog
 
+- **v1.19.0** (6 December 2026) -- Upgraded dependencies within their current majors
+  and raised the matching floors: `langchain-core` 1.9.1, `langchain-openai` 1.8.7,
+  `langchain-anthropic` 1.9.0, `pydantic` 2.14.4 and `httpx` 0.29.0, plus the dev
+  tools `coverage` 7.18.0, `pytest-asyncio` 1.5.0, `ruff` 0.17.6 and `types-PyYAML`
+  6.0.12.20261122. The lockfile moves the other packages to their latest releases
+  within the current major, among them `PyYAML` 6.0.4, `charset-normalizer` 3.5.3 and
+  `numpy` 2.5.5; `cryptography`, `websockets` and `xxhash` stay on their current
+  majors. No dependency was removed. The major releases of `anthropic` (2.x) and
+  `openai` (3.x) are held, `google-genai` gets a `<3` cap to hold 3.x, and
+  `langchain-google-genai` stays at 4.4.3 because 4.5 requires `google-genai` 3.x.
+  `langchain-core` 1.9 gives the stored raw message of an OpenRouter response a
+  random `lc_<uuid>` id where it had none; the characterization snapshots now
+  normalize a UUID that follows `lc_`, and three OpenRouter goldens record the
+  placeholder. The shared capability table now resolves the generally available
+  Gemini 4 models `gemini-4-carbon`, `gemini-4-neon` and `gemini-4-hydrogen` to rules
+  of their own, modeled on `gemini-4-argon`: a context window of 1,048,576 tokens,
+  65,536 output tokens and the thinking levels each model page lists, where before
+  the generic Gemini rule clamped their output to 8,192 tokens.
 - **v1.18.0** (29 November 2026) -- PyMuPDF moves from 1.28.2 to 2.2, and the
   requirement becomes `PyMuPDF>=2.2,<3`. PyMuPDF 2.0 fixes CVE-2026-82035, a path
   traversal in the font extraction of its command line, for which the 1.x line has

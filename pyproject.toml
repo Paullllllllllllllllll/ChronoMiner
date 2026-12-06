@@ -1,6 +1,6 @@
 [project]
 name = "chronominer"
-version = "1.18.0"
+version = "1.19.0"
 description = "Structured data extraction from text, images, and PDFs using schema-based LLM processing"
 requires-python = ">=3.13"
 license = "MIT"
@@ -10,17 +10,17 @@ dependencies = [
     "anthropic>=0.125,<1",
     "charset-normalizer>=3.5",
     "colorama>=0.4.6",
-    "google-genai>=2.34",
+    "google-genai>=2.34,<3",
     # HTTP (direct use in retry/timeout classification)
-    "httpx>=0.28",
-    "langchain-anthropic>=1.7.10",
-    "langchain-core>=1.7.6",
+    "httpx>=0.29",
+    "langchain-anthropic>=1.9.0",
+    "langchain-core>=1.9.1",
     "langchain-google-genai>=4.4.3",
-    "langchain-openai>=1.7.4",
+    "langchain-openai>=1.8.7",
     "openai>=2.54,<3",
     "Pillow>=13.0",
     "prompt-toolkit>=3.0",
-    "pydantic>=2.14.3",
+    "pydantic>=2.14.4",
     "PyMuPDF>=2.2,<3",
     "PyYAML>=6.0",
     "questionary>=2.1",
@@ -35,12 +35,12 @@ chronominer = "chronominer.__main__:main"
 dev = [
     "numpy>=2.5",
     "pytest>=9.2",
-    "pytest-asyncio>=1.4.1.post1",
+    "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1",
-    "coverage>=7.17.2",
+    "coverage>=7.18.0",
     "mypy>=2.4",
-    "ruff>=0.17.4",
-    "types-PyYAML>=6.0.12.20261103",
+    "ruff>=0.17.6",
+    "types-PyYAML>=6.0.12.20261122",
 ]
 
 [tool.hatch.build.targets.wheel]

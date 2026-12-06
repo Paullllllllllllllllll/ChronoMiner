@@ -91,6 +91,7 @@ _LOW_TO_XHIGH = ("low", "medium", "high", "xhigh")
 _PRO = ("medium", "high", "xhigh")
 _LOW_TO_HIGH = ("low", "medium", "high")
 
+_GEMINI4 = ("gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen")
 _GPT62 = ("gpt-6.2-sol", "gpt-6.2-astra")
 _GPT60_61 = (
     "gpt-6-luna",
@@ -245,6 +246,16 @@ STRUCTURE: tuple[AddRule | DropRule | Rematch, ...] = (
         _GG + "models/gemini-4-argon: Thinking, Structured outputs, Image input",
         like="gemini-3.8-flash",
         prefixes=("gemini-4-argon",),
+    ),
+    *(
+        AddRule(
+            family,
+            "gemini-4-argon",
+            _GG + f"models/{family}: Thinking, Structured outputs, Audio input",
+            like="gemini-4-argon",
+            prefixes=(family,),
+        )
+        for family in _GEMINI4
     ),
     Rematch(
         "gemini-3.1-pro-preview",
@@ -608,10 +619,28 @@ FACTS: tuple[Fact, ...] = (
         _GG + "models/gemini-4-argon: Thinking / Supported (low, medium, high)",
     ),
     Fact(
+        ("gemini-4-carbon",),
+        "reasoning_efforts",
+        _LOW_TO_HIGH,
+        _GG + "models/gemini-4-carbon: Thinking / Supported (low, medium, high)",
+    ),
+    Fact(
+        ("gemini-4-neon", "gemini-4-hydrogen"),
+        "reasoning_efforts",
+        _LOW_TO_XHIGH,
+        _GG + "models/gemini-4-neon: Thinking / Supported (low, medium, high, xhigh)",
+    ),
+    Fact(
         ("gemini-3.8-flash", "gemini-3.7-flash", "gemini-4-argon"),
         "max_context_tokens",
         1048576,
         _GG + "models/gemini-3.8-flash: Input token limit 1,048,576",
+    ),
+    Fact(
+        _GEMINI4,
+        "max_context_tokens",
+        1048576,
+        _GG + "models/gemini-4-carbon: Context window 1,048,576 (unified)",
     ),
     Fact(
         ("gemini-3.1-flash-lite",),

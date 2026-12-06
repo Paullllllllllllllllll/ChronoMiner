@@ -209,7 +209,7 @@
   "raw": {
     "additional_kwargs": {},
     "content": "",
-    "id": null,
+    "id": "lc_<uuid>",
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
@@ -275,7 +275,7 @@
   "raw": {
     "additional_kwargs": {},
     "content": "",
-    "id": null,
+    "id": "lc_<uuid>",
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
@@ -341,7 +341,7 @@
   "raw": {
     "additional_kwargs": {},
     "content": "",
-    "id": null,
+    "id": "lc_<uuid>",
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
@@ -407,7 +407,7 @@
   "raw": {
     "additional_kwargs": {},
     "content": "",
-    "id": null,
+    "id": "lc_<uuid>",
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {

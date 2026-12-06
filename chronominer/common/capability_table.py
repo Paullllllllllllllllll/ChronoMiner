@@ -597,6 +597,9 @@ OUTPUT_LIMIT_FAMILIES: frozenset[str] = _documented_limits(FAMILIES)
 AUDIO_FAMILIES: frozenset[str] = frozenset(
     {
         "openai-audio",
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-4-hydrogen",
         "gemini-4-argon",
         "gemini-3.8-flash",
         "gemini-3.7-flash",
