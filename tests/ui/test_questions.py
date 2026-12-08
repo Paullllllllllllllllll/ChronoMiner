@@ -57,6 +57,7 @@ EXAMPLE_SCHEMAS = (
     "ParishRegisterEvents",
     "PriceListEntries",
     "ProbateInventories",
+    "SecondaryLiteraturePages",
     "TradeRecords",
     "WageRecords",
 )

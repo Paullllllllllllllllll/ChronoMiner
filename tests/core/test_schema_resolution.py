@@ -23,6 +23,7 @@ EXAMPLES = {
     "parish_register_events": "ParishRegisterEvents",
     "price_list_entries": "PriceListEntries",
     "probate_inventories": "ProbateInventories",
+    "secondary_literature_pages": "SecondaryLiteraturePages",
     "trade_records": "TradeRecords",
     "wage_records": "WageRecords",
 }
@@ -43,7 +44,7 @@ def test_the_schema_folder_is_the_repository_root_folder() -> None:
 
 
 @pytest.mark.parametrize(("stem", "name"), sorted(EXAMPLES.items()))
-def test_the_eight_examples_resolve_by_their_name_field(stem: str, name: str) -> None:
+def test_the_nine_examples_resolve_by_their_name_field(stem: str, name: str) -> None:
     resolved = resolve_schema(name)
     assert resolved.name == name
     assert resolved.path == SCHEMAS_DIR / f"{stem}.json"

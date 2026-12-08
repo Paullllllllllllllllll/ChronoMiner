@@ -1,4 +1,4 @@
-# ChronoMiner v1.20.1
+# ChronoMiner v1.21.0
 
 <img src="assets/logo.svg" alt="ChronoMiner logo" width="64" align="right">
 
@@ -703,7 +703,7 @@ name exits 2, naming the folders searched and the schemas available. Every comma
 that takes a schema (`extract`, `ranges adjust`, the `--schema` filter of `repair`
 and `batch check`, the schema an entry classifier names, the guided UI's schema
 lists) searches the same folders; `ui --schemas-dir DIR` passes the folders to the
-UI and to the command it prints. The repository ships eight example schemas:
+UI and to the command it prints. The repository ships nine example schemas:
 
 | Schema | Sources |
 | --- | --- |
@@ -715,8 +715,10 @@ UI and to the command it prints. The repository ships eight example schemas:
 | `parish_register_events` | baptisms, marriages and burials: event type, date, parish, persons and roles, officiant |
 | `bibliographic_catalogue_entries` | catalogues, bibliographies and book lists: author, title, place, publisher, year, format |
 | `correspondence_metadata` | letters and letter calendars: sender, recipient, date, place, language, summary |
+| `secondary_literature_pages` | scholarly books and articles, one entry per page: section, page type, main points, key terms, works cited |
 
-Every example entry also has `source_page` and `notes`. To write your own schema, copy
+Every example entry also has `source_page` and `notes`; in `secondary_literature_pages`,
+`source_page` is the page number printed on the page summarized. To write your own schema, copy
 one of these files: it holds `name`, `description` and, under `schema`, an object with
 a boolean `contains_no_content_of_requested_type` and an `entries` array. Each
 top-level property of the entry object becomes a column of the `entries` view and of

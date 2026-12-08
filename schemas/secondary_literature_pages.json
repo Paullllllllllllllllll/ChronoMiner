@@ -1,0 +1,78 @@
+{
+  "name": "SecondaryLiteraturePages",
+  "schema_version": "1.0",
+  "type": "json_schema",
+  "strict": true,
+  "description": "Scholarly books and articles summarized page by page, with one entry per page: its main points, key terms and the works it cites.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "contains_no_content_of_requested_type": {
+        "type": "boolean",
+        "description": "Set to true if the input holds no page to summarize, such as a blank or purely pictorial page. Otherwise, set to false."
+      },
+      "entries": {
+        "type": "array",
+        "description": "One entry per page of the input, in page order.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "section_heading": {
+              "anyOf": [
+                { "type": "string" },
+                { "type": "null" }
+              ],
+              "description": "The chapter or section heading in force on the page, from a heading on the page or the running head. Use null if none is visible."
+            },
+            "page_type": {
+              "type": "string",
+              "enum": ["body_text", "front_matter", "table_or_figure", "notes_or_references", "index", "other"],
+              "description": "The main content of the page."
+            },
+            "bullet_points": {
+              "type": "array",
+              "description": "Two to five sentences, each stating one claim, finding or argument of the page. An empty array for a page of references, an index or a blank page.",
+              "items": { "type": "string" }
+            },
+            "key_terms": {
+              "type": "array",
+              "description": "Up to five terms, names or concepts central to the page, as printed. An empty array if there are none.",
+              "items": { "type": "string" }
+            },
+            "references": {
+              "type": "array",
+              "description": "Every work the page cites, one full citation per item, completed from the page's notes or bibliography where they give more detail. An empty array if the page cites nothing.",
+              "items": { "type": "string" }
+            },
+            "source_page": {
+              "anyOf": [
+                { "type": "string" },
+                { "type": "null" }
+              ],
+              "description": "The page number printed in the header or footer, as printed. Example: '45' or 'xii'. Use null if no number is printed."
+            },
+            "notes": {
+              "anyOf": [
+                { "type": "string" },
+                { "type": "null" }
+              ],
+              "description": "Remarks about the page, such as text cut off at the edge or an uncertain reading. Use null if there are none."
+            }
+          },
+          "required": [
+            "section_heading",
+            "page_type",
+            "bullet_points",
+            "key_terms",
+            "references",
+            "source_page",
+            "notes"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": ["contains_no_content_of_requested_type", "entries"],
+    "additionalProperties": false
+  }
+}

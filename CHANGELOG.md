@@ -1,5 +1,12 @@
 # Changelog
 
+- **v1.21.0** (8 December 2026) -- A ninth example schema,
+  `secondary_literature_pages` (`SecondaryLiteraturePages`), summarizes scholarly
+  books and articles page by page: each entry holds the section heading, the page
+  type, two to five sentences on the page's claims and findings, up to five key
+  terms and every work the page cites, besides the printed page number in
+  `source_page` and `notes`. The README lists it with the other examples, and the
+  schema, resolution and guided-UI tests include it.
 - **v1.20.1** (6 December 2026) -- The Google clients now state the setup they
   support, the Gemini Developer API with an API key sent through `httpx2`. Batch and
   chat clients pass `vertexai=False`, and both refuse `GOOGLE_GENAI_HTTP_CLIENT=httpx`

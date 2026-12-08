@@ -1,4 +1,4 @@
-"""The eight example schemas shipped in ``schemas/``."""
+"""The nine example schemas shipped in ``schemas/``."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ EXPECTED = {
     "parish_register_events": "ParishRegisterEvents",
     "bibliographic_catalogue_entries": "BibliographicCatalogueEntries",
     "correspondence_metadata": "CorrespondenceMetadata",
+    "secondary_literature_pages": "SecondaryLiteraturePages",
 }
 ADMINISTRATIVE_FIELDS = {"source_page", "notes"}
 
