@@ -93,6 +93,7 @@ _LOW_TO_HIGH = ("low", "medium", "high")
 
 _GEMINI4 = ("gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen")
 _GPT62 = ("gpt-6.2-sol", "gpt-6.2-astra")
+_GPT63 = ("gpt-6.3-astra",)
 _GPT60_61 = (
     "gpt-6-luna",
     "gpt-6-sol",
@@ -100,7 +101,7 @@ _GPT60_61 = (
     "gpt-6.1-sol",
     "gpt-6.1-terra",
 )
-_GPT6 = (*_GPT60_61, *_GPT62)
+_GPT6 = (*_GPT60_61, *_GPT62, *_GPT63)
 _GPT56 = ("gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.6")
 _CODEX = ("gpt-5.2-codex", "gpt-5.3-codex")
 _OLD_CHAT = ("gpt-5-chat-latest", "gpt-5.1-chat-latest", "gpt-5.2-chat-latest")
@@ -160,6 +161,13 @@ STRUCTURE: tuple[AddRule | DropRule | Rematch, ...] = (
         _OA + "models/gpt-6.2-astra: text and image input, structured outputs",
         like="gpt-6-astra",
         prefixes=("gpt-6.2-astra",),
+    ),
+    AddRule(
+        "gpt-6.3-astra",
+        "gpt-6-astra",
+        _OA + "models/gpt-6.3-astra: text and image input, structured outputs",
+        like="gpt-6-astra",
+        prefixes=("gpt-6.3-astra",),
     ),
     AddRule(
         "gpt-5.2-pro",
@@ -457,6 +465,12 @@ FACTS: tuple[Fact, ...] = (
         _OA + "models/gpt-6.2-sol, -astra: no none; levels as 6.1 Sol and 6 Astra",
     ),
     Fact(
+        _GPT63,
+        "reasoning_efforts",
+        _LOW_TO_MAX,
+        _OA + "models/gpt-6.3-astra: low, medium, high, xhigh, or max",
+    ),
+    Fact(
         ("gpt-6-luna", "gpt-6-sol", *_GPT56),
         "reasoning_efforts",
         _NONE_TO_MAX,
@@ -493,7 +507,8 @@ FACTS: tuple[Fact, ...] = (
         _OA + "models/gpt-5.5-pro: medium, high (default) and xhigh",
     ),
     # OpenAI Flex processing; gpt-6.2 has no Flex price and the API refuses
-    # service_tier=flex for it (25.11.2026).
+    # service_tier=flex for it (25.11.2026). guides/flex-processing: no Flex
+    # for models after gpt-6.2 (20.12.2026).
     Fact(
         (
             *_GPT60_61,

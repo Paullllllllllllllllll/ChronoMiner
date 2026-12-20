@@ -1,5 +1,8 @@
 # Changelog
 
+- **v1.22.0** (20 December 2026) -- The capability table adds OpenAI's
+  gpt-6.3-astra with the reasoning efforts `low` to `max` and structured outputs but
+  no Flex processing, and the wizard lists it among its model suggestions.
 - **v1.21.0** (8 December 2026) -- A ninth example schema,
   `secondary_literature_pages` (`SecondaryLiteraturePages`), summarizes scholarly
   books and articles page by page: each entry holds the section heading, the page
