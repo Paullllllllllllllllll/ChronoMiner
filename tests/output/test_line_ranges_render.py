@@ -19,12 +19,12 @@ from pathlib import Path
 from chronominer.common.store import UnitResult
 from chronominer.output.line_ranges import (
     format_range,
-    line_ranges_path,
     parse_range,
     range_content,
 )
 from chronominer.output.render import render_ranges
 from chronominer.output.store import KIND_RANGE, open_store
+from chronominer.ranges.lines import ranges_path
 from tests.output.test_store import MODEL, NAME, PROVIDER, Unit, seed_document
 
 GOLDEN = (
@@ -49,7 +49,7 @@ def _unit(idx: int, content: str | None) -> Unit:
 def _render(
     root: Path, contents: Sequence[str | None], *, force: bool = False
 ) -> tuple[Path, list[Path], list[Path]]:
-    path = line_ranges_path(root / "docs" / f"{NAME}.txt")
+    path = ranges_path(root / "docs" / f"{NAME}.txt")
 
     async def main() -> tuple[list[Path], list[Path]]:
         async with open_store(root) as store:

@@ -34,8 +34,9 @@ from chronominer.common.sqlite import read
 from chronominer.common.store import PlannedUnit, ResponseRow, UnitKey, UnitResult
 from chronominer.extract.images import resolve_image_settings
 from chronominer.extract.pdf import PDF_PAGE_NAME
+from chronominer.extract.response_parsing import parse_extraction
 from chronominer.llm.prompts import context_lines_text
-from chronominer.output.entries import entries_writer, parse_entries
+from chronominer.output.entries import entries_writer
 from chronominer.output.render import render_item
 from chronominer.output.store import (
     database_path,
@@ -213,7 +214,7 @@ async def store_document(
                     store,
                     doc_id,
                     idx,
-                    parse_entries(content),
+                    parse_extraction(content),
                     model=model,
                     provider=provider,
                     schema=SCHEMA.schema,

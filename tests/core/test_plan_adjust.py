@@ -303,3 +303,29 @@ def test_adjust_renews_its_leases_while_it_runs(
     asyncio.run(core.run_ranges(ranges_plan))
 
     assert started == [text.parent / DATABASE_NAME]
+
+
+@pytest.mark.usefixtures("openai_key")
+def test_adjust_records_one_run_per_folder_and_goes_on_after_a_failed_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    helpers.install(monkeypatch, [ON_TARGET])
+    texts = [
+        _text(tmp_path / "in" / name) for name in ("a/1.txt", "b/2.txt", "b/3.txt")
+    ]
+    for text in texts:
+        _ranges(text, (1, 20), (21, 40))
+    ranges_plan = core.plan_ranges(
+        _adjust(tmp_path / "in", recursive=True),
+        make_settings(rate_limits=((100_000, 1),)),
+    )
+    texts[1].unlink()
+
+    result = asyncio.run(core.run_ranges(ranges_plan))
+
+    assert [item.success for item in result.items] == [True, False, True]
+    codes = [
+        [run["exit_code"] for run in read_rows(folder / DATABASE_NAME, "runs")]
+        for folder in (texts[0].parent, texts[1].parent)
+    ]
+    assert codes == [[0], [1]]

@@ -9,11 +9,9 @@ import pytest
 
 from chronominer.common import rate_limit
 from chronominer.common.rate_limit import (
-    DEFAULT_RATE_LIMITS,
     RateLimiter,
     RateLimiterRegistry,
     RateLimitWaitAborted,
-    parse_rate_limits,
 )
 
 
@@ -199,16 +197,6 @@ class TestReports:
         for _ in range(50):
             limiter.report_error(is_rate_limit=True)
         assert limiter.error_multiplier == limiter.max_error_multiplier
-
-
-class TestParseRateLimits:
-    def test_skips_bad_entries(self) -> None:
-        raw = [[10, 1], [1, 2, 3], ["x", 1], [0, 1], [5, 0], "nope"]
-        assert parse_rate_limits(raw) == [(10, 1)]
-
-    @pytest.mark.parametrize("raw", [None, "x", {}, [], [[0, 0]]])
-    def test_default_when_unusable(self, raw: object) -> None:
-        assert parse_rate_limits(raw) == list(DEFAULT_RATE_LIMITS)
 
 
 class TestRegistry:

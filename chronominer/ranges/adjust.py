@@ -51,8 +51,6 @@ from chronominer.common.structured import (
 )
 from chronominer.events import (
     ChunkDone,
-    ItemFinished,
-    ItemStarted,
     NullEvents,
     RunEvents,
 )
@@ -81,9 +79,7 @@ from chronominer.ranges.store import (
     LINE_RANGES_FORMAT,
     AttemptCollector,
     RangeUnit,
-    group_by_folder,
     lease_document,
-    open_folder_store,
     plan_ranges,
     ranges_document,
     recorded_sha256,
@@ -104,7 +100,6 @@ __all__ = [
     "BoundaryCaller",
     "ContextLinesError",
     "RangesStopped",
-    "adjust_files",
     "adjust_ranges",
     "boundary_user_text",
 ]
@@ -635,68 +630,3 @@ async def _decide_one(
             degraded=failed_all,
         )
     return result, failed_all
-
-
-async def adjust_files(
-    text_files: Sequence[Path],
-    *,
-    caller: BoundaryCaller,
-    model: str,
-    options: AdjustOptions,
-    events: RunEvents | None = None,
-    run_spec: Mapping[str, Any] | None = None,
-) -> list[tuple[Path, AdjustReport | BaseException]]:
-    """Run ``ranges adjust``: adjust each file with the store of its folder.
-
-    Each folder's ``chronominer.sqlite`` records one run. A file that fails
-    is returned with its exception and the others go on. A heartbeat renews
-    the document leases, so a range whose calls wait out long retries keeps
-    its file.
-    """
-    sink = events or NullEvents()
-    outcomes: list[tuple[Path, AdjustReport | BaseException]] = []
-    total = len(text_files)
-    for folder, files in group_by_folder(text_files).items():
-        async with open_folder_store(folder) as store, store.heartbeat():
-            await store.begin_run("ranges adjust", spec=run_spec)
-            failed = False
-            for text_file in files:
-                index = len(outcomes) + 1
-                sink.item_started(ItemStarted(text_file.name, "text", index, total))
-                outcome = await _adjust_one(
-                    store, text_file, caller, model, options, sink
-                )
-                ok = isinstance(outcome, AdjustReport)
-                failed = failed or not ok
-                sink.item_finished(
-                    ItemFinished(
-                        text_file.name,
-                        index,
-                        total,
-                        ok,
-                        outputs=(str(ranges_path(text_file)),) if ok else (),
-                        error=None if ok else str(outcome),
-                    )
-                )
-                outcomes.append((text_file, outcome))
-            await store.end_run(1 if failed else 0)
-    return outcomes
-
-
-async def _adjust_one(
-    store: Store,
-    text_file: Path,
-    caller: BoundaryCaller,
-    model: str,
-    options: AdjustOptions,
-    events: RunEvents,
-) -> AdjustReport | BaseException:
-    try:
-        return await adjust_ranges(
-            store, text_file, caller=caller, model=model, options=options, events=events
-        )
-    except RunStopped:
-        raise
-    except Exception as exc:  # noqa: BLE001 - reported per file; the others go on
-        logger.error("Adjusting %s failed: %s", text_file.name, exc)
-        return exc

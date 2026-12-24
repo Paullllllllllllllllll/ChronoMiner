@@ -26,7 +26,6 @@ from chronominer.output.entries import (
     EntryField,
     entries_writer,
     entry_fields,
-    parse_entries,
 )
 from chronominer.output.store import KIND_CHUNK, database_path, open_store
 from tests.output.test_store import MODEL, NAME, PROVIDER, chunk, query, seed_document
@@ -309,21 +308,3 @@ def test_entries_roll_back_with_their_unit(tmp_path: Path) -> None:
 
     assert stored == [(0,)]
     assert units == [("pending",), ("pending",), ("pending",)]
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ('{"entries": [{"a": 1}, null, "x"]}', [{"a": 1}]),
-        ('```json\n{"entries": [{"a": 1}]}\n```', [{"a": 1}]),
-        ('Here you go: {"entries": [{"a": 2}]} done', [{"a": 2}]),
-        ('{"contains_no_content_of_requested_type": true, "entries": [{"a": 1}]}', []),
-        ('{"entries": null}', []),
-        ("not json", []),
-        (None, []),
-    ],
-)
-def test_parse_entries_tolerates_loosely_shaped_answers(
-    text: str | None, expected: list[dict[str, Any]]
-) -> None:
-    assert parse_entries(text) == expected

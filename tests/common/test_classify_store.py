@@ -16,8 +16,6 @@ from chronominer.common.classify_store import (
     DocumentChangedError,
     RowContext,
     answer_rows,
-    mark_stale_for_document,
-    mark_stale_for_requests,
     record_answers,
     republish_answers,
     reusable_answers,
@@ -114,6 +112,13 @@ async def _record(
     return result
 
 
+async def _flag_all_stale(store: Store) -> None:
+    """Flag every answer row stale."""
+    await store.write_unleased(
+        lambda c: c.execute("UPDATE classification_rows SET stale = 1")
+    )
+
+
 def _view(db: Path) -> list[dict[str, Any]]:
     return read_rows(
         db, "classifications", order_by=("document", "locator", "question")
@@ -189,48 +194,8 @@ async def test_the_view_shows_the_latest_row_that_is_not_stale(tmp_path: Path) -
         assert script["classifier_sha256"] == CLASSIFIER.sha256
 
         assert first.request.sha256 == second.request.sha256
-        stale = await store.write_unleased(
-            lambda c: mark_stale_for_requests(c, "book", [second.request.sha256])
-        )
-        assert stale == 8
+        await _flag_all_stale(store)
         assert _view(db) == []
-    finally:
-        await store.close()
-
-
-async def test_stale_updates_stay_inside_one_document(tmp_path: Path) -> None:
-    db = tmp_path / "tool.sqlite"
-    store, run_id = await _open(db, FakeClock())
-    try:
-        blank = ("blank", "blank")
-        await _record(store, _result(blank), RowContext("book", "fp", run_id=run_id))
-        other = await _record(
-            store, _result(blank, document="other"), RowContext("other", "fp")
-        )
-        later = await _record(
-            store, _result(("c", "d"), start=2), RowContext("book", "fp")
-        )
-
-        flagged = await store.write_unleased(
-            lambda c: mark_stale_for_document(c, "book", unit="page", ordinal=1)
-        )
-
-        assert flagged == 4
-        rows = _view(db)
-        assert {(r["document"], r["locator"]) for r in rows} == {
-            ("book", "page 2"),
-            ("book", "page 3"),
-            ("other", "page 0"),
-            ("other", "page 1"),
-        }
-        assert {r["request_sha256"] for r in rows} == {
-            later.request.sha256,
-            other.request.sha256,
-        }
-        with pytest.raises(ValueError, match="needs its unit kind"):
-            await store.write_unleased(
-                lambda c: mark_stale_for_document(c, "book", ordinal=1)
-            )
     finally:
         await store.close()
 
@@ -304,7 +269,7 @@ async def test_reuse_needs_all_hashes_the_input_and_a_fresh_row(
         assert lookup(content_sha256="0" * 64) == {}
         assert lookup(request_sha256="0" * 64) == {}
 
-        await store.write_unleased(lambda c: mark_stale_for_document(c, "book"))
+        await _flag_all_stale(store)
         assert lookup() == {}
     finally:
         await store.close()

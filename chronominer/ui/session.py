@@ -36,7 +36,6 @@ from chronominer.common.wizard import (
 from chronominer.discovery import (
     DiscoveryError,
     SourceItem,
-    detect_input_type,
     discover_items,
     is_sidecar,
 )
@@ -360,11 +359,6 @@ class Inventory:
     def names(self) -> list[str]:
         """The item names."""
         return [item.name for item in self.items]
-
-    @property
-    def input_type(self) -> str | None:
-        """The type the items share, ``mixed``, or None without items."""
-        return detect_input_type(self.items)
 
     def has_ranges(self, index: int) -> bool:
         """Whether the item at 0-based *index* has line ranges."""

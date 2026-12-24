@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Final
 
@@ -34,10 +34,7 @@ __all__ = [
     "clamp_line_ranges",
     "clamp_ranges",
     "context_lines_refusal",
-    "format_context",
-    "format_ranges",
     "parse_line_ranges",
-    "parse_ranges",
     "ranges_path",
     "read_line_ranges",
     "read_lines",
@@ -119,12 +116,6 @@ def stored_context(value: Any) -> Context:
         ):
             pairs.add((int(item[0]), int(item[1])))
     return tuple(sorted(pairs))
-
-
-def format_context(context: Iterable[Range]) -> str:
-    """Return the context line of *context*, without indent or newline."""
-    pairs = ", ".join(f"({start}, {end})" for start, end in context)
-    return f"{CONTEXT_KEYWORD} {pairs}"
 
 
 def _parse_line(line: str, source: str) -> Range | None:
@@ -209,16 +200,6 @@ def parse_line_ranges(text: str, *, source: str = "line ranges") -> list[RangeLi
     return [(bounds, tuple(sorted(set(context)))) for bounds, context in entries]
 
 
-def parse_ranges(text: str, *, source: str = "line ranges") -> list[Range]:
-    """Return the ranges of a line-ranges text; malformed lines are skipped.
-
-    A line is ``(start, end)`` or ``start, end``. Lines that do not parse,
-    and ranges with a start below 1 or an end before the start, are logged
-    and skipped. Context lines are read and left out.
-    """
-    return [bounds for bounds, _ in parse_line_ranges(text, source=source)]
-
-
 def read_line_ranges(path: Path) -> list[RangeLine]:
     """Return the ranges of the line-ranges file *path* with their context ranges.
 
@@ -234,23 +215,6 @@ def read_ranges(path: Path) -> list[Range]:
     A leading byte-order mark is ignored. ``OSError`` propagates.
     """
     return [bounds for bounds, _ in read_line_ranges(path)]
-
-
-def format_ranges(
-    ranges: Iterable[Range], contexts: Sequence[Context] | None = None
-) -> str:
-    """Return *ranges* in the file format, one ``(start, end)`` per line.
-
-    *contexts* holds the context ranges of each range, in the same order; a
-    range with any is followed by its context line.
-    """
-    lines: list[str] = []
-    for position, (start, end) in enumerate(ranges):
-        lines.append(f"({start}, {end})\n")
-        context = contexts[position] if contexts is not None else ()
-        if context:
-            lines.append(f"  {format_context(context)}\n")
-    return "".join(lines)
 
 
 def _clamped(bounds: Range, total_lines: int, noun: str) -> Range | None:

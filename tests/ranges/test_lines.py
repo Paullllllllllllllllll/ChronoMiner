@@ -11,9 +11,7 @@ from chronominer.ranges.lines import (
     clamp_line_ranges,
     clamp_ranges,
     context_lines_refusal,
-    format_ranges,
     parse_line_ranges,
-    parse_ranges,
     ranges_path,
     read_lines,
     read_ranges,
@@ -34,7 +32,7 @@ def test_parse_accepts_both_forms_and_skips_bad_lines(
 ) -> None:
     text = "(1, 10)\n11, 20\n\nnot a range\n(21, 22, 23)\n(x, 5)\n(0, 4)\n(9, 3)\n"
     with caplog.at_level(logging.WARNING):
-        assert parse_ranges(text) == [(1, 10), (11, 20)]
+        assert parse_line_ranges(text) == [((1, 10), ()), ((11, 20), ())]
     assert len(caplog.records) == 5
 
 
@@ -42,13 +40,6 @@ def test_read_ignores_a_byte_order_mark(tmp_path: Path) -> None:
     path = tmp_path / "doc_line_ranges.txt"
     path.write_bytes("﻿(1, 2)\n(3, 4)\n".encode())
     assert read_ranges(path) == [(1, 2), (3, 4)]
-
-
-def test_format_round_trips() -> None:
-    ranges = [(1, 10), (11, 20)]
-    assert format_ranges(ranges) == "(1, 10)\n(11, 20)\n"
-    assert parse_ranges(format_ranges(ranges)) == ranges
-    assert format_ranges([]) == ""
 
 
 def test_clamp_ranges_clamps_and_drops() -> None:
@@ -80,7 +71,6 @@ def test_context_lines_belong_to_the_range_above(
         ((21, 30), ((6, 7),)),
     ]
     assert len(caplog.records) == 5
-    assert parse_ranges(text) == [(1, 10), (11, 20), (21, 30)]
 
 
 def test_a_note_in_prose_is_skipped_as_before_and_is_no_context_line(
@@ -99,13 +89,8 @@ def test_a_note_in_prose_is_skipped_as_before_and_is_no_context_line(
     assert context_lines_refusal(path) is not None
 
 
-def test_context_lines_round_trip_and_clamp() -> None:
+def test_context_lines_are_clamped_with_their_range() -> None:
     lines = [((1, 10), ((2, 3),)), ((11, 20), ()), ((21, 40), ((1, 1), (35, 50)))]
-    text = format_ranges([b for b, _ in lines], [c for _, c in lines])
-    assert text == (
-        "(1, 10)\n  context (2, 3)\n(11, 20)\n(21, 40)\n  context (1, 1), (35, 50)\n"
-    )
-    assert parse_line_ranges(text) == lines
     assert clamp_line_ranges([*lines, ((45, 50), ((1, 1),))], 30) == [
         ((1, 10), ((2, 3),)),
         ((11, 20), ()),

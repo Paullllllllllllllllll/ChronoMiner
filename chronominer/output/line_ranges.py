@@ -14,12 +14,11 @@ import sqlite3
 from pathlib import Path
 
 from chronominer.common.store import RenderTarget
-from chronominer.output.store import KIND_RANGE, LINE_RANGES_SUFFIX
+from chronominer.output.store import KIND_RANGE
 
 __all__ = [
     "LINE_RANGES_FORMAT",
     "format_range",
-    "line_ranges_path",
     "line_ranges_target",
     "parse_range",
     "range_content",
@@ -70,11 +69,6 @@ def render_line_ranges(connection: sqlite3.Connection, doc_id: int) -> str:
         if parsed is not None:
             lines.append(format_range(*parsed))
     return "".join(f"{line}\n" for line in lines)
-
-
-def line_ranges_path(text_file: Path) -> Path:
-    """Return the line-ranges file beside the text file *text_file*."""
-    return text_file.with_name(f"{text_file.stem}{LINE_RANGES_SUFFIX}")
 
 
 def line_ranges_target(path: Path) -> RenderTarget:

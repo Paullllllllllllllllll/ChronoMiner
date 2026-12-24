@@ -25,7 +25,6 @@ from chronominer.ranges.adjust import (
     AdjustDegradedError,
     AdjustOptions,
     ContextLinesError,
-    adjust_files,
     adjust_ranges,
     boundary_user_text,
 )
@@ -480,47 +479,3 @@ async def test_cancellation_propagates(store: Store, ledger: Path) -> None:
 
     with pytest.raises(asyncio.CancelledError):
         await task
-
-
-async def test_adjust_files_renews_its_leases_while_it_runs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    started: list[Path] = []
-    heartbeat = Store.heartbeat
-
-    def recording(self: Store, **keywords: Any) -> Any:
-        started.append(self.path)
-        return heartbeat(self, **keywords)
-
-    monkeypatch.setattr(Store, "heartbeat", recording)
-    text = make_text_file(tmp_path / "ledger.txt", 12)
-    write_ranges(text, MID_RECORD)
-
-    await adjust_files([text], caller=FakeCaller(), model="gpt-4o", options=OPTIONS)
-
-    assert started == [tmp_path / DATABASE_NAME]
-
-
-async def test_adjust_files_uses_the_store_of_each_folder(tmp_path: Path) -> None:
-    first = make_text_file(tmp_path / "a" / "ledger.txt", 12)
-    second = make_text_file(tmp_path / "b" / "ledger.txt", 12)
-    missing = make_text_file(tmp_path / "b" / "other.txt", 2)
-    write_ranges(first, MID_RECORD)
-    write_ranges(second, MID_RECORD)
-
-    outcomes = await adjust_files(
-        [first, second, missing], caller=FakeCaller(), model="gpt-4o", options=OPTIONS
-    )
-
-    assert [type(outcome).__name__ for _, outcome in outcomes] == [
-        "AdjustReport",
-        "AdjustReport",
-        "FileNotFoundError",
-    ]
-    for text in (first, second):
-        assert read_ranges(ranges_path(text)) == ADJUSTED
-        assert (text.parent / DATABASE_NAME).is_file()
-    runs = read_rows(second.parent / DATABASE_NAME, "runs")
-    assert [(run["command"], run["exit_code"]) for run in runs] == [
-        ("ranges adjust", 1)
-    ]

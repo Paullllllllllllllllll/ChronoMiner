@@ -25,7 +25,6 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from chronominer.common.store import Store
-from chronominer.common.structured import parse_json_object
 from chronominer.output.store import (
     ENTRY_FIELD_PREFIX,
     ENTRY_TABLE,
@@ -39,7 +38,6 @@ __all__ = [
     "entry_fields",
     "entry_schema",
     "object_schema",
-    "parse_entries",
     "schema_types",
 ]
 
@@ -127,23 +125,6 @@ def entry_fields(schema: Mapping[str, Any] | None) -> tuple[EntryField, ...]:
         sql_type = _SQL_TYPES.get(types[0], "") if len(types) == 1 else ""
         fields.append(EntryField(str(name), sql_type))
     return tuple(fields)
-
-
-def parse_entries(output_text: str | None) -> list[dict[str, Any]]:
-    """Return the entries of a model answer; an empty list when there are none.
-
-    The answer may be wrapped in a code fence or prose. An answer that sets
-    ``contains_no_content_of_requested_type``, has no ``entries`` list or
-    cannot be parsed has no entries; entries that are not objects are
-    dropped.
-    """
-    parsed = parse_json_object(output_text or "")
-    if parsed is None or parsed.get("contains_no_content_of_requested_type"):
-        return []
-    entries = parsed.get("entries")
-    if not isinstance(entries, list):
-        return []
-    return [entry for entry in entries if isinstance(entry, dict)]
 
 
 def _cell(value: Any) -> Any:

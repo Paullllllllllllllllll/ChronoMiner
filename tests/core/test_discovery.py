@@ -9,7 +9,6 @@ import pytest
 from chronominer.discovery import (
     DiscoveryError,
     SourceItem,
-    detect_input_type,
     discover_items,
     is_sidecar,
     source_type,
@@ -46,7 +45,6 @@ class TestTypes:
 
     def test_an_empty_folder_has_no_items(self, temp_dir: Path) -> None:
         assert discover_items(temp_dir) == []
-        assert detect_input_type([]) is None
 
     def test_a_mixed_folder_yields_every_type_in_natural_order(
         self, temp_dir: Path
@@ -65,7 +63,6 @@ class TestTypes:
             "image",
             "image",
         ]
-        assert detect_input_type(items) == "mixed"
 
     @pytest.mark.parametrize(
         ("kind", "expected"),
@@ -83,7 +80,6 @@ class TestTypes:
         items = discover_items(temp_dir, kind)
 
         assert _names(items) == expected
-        assert detect_input_type(items) == kind
 
     def test_a_single_file_is_the_one_item(self, temp_dir: Path) -> None:
         _touch(temp_dir, "scan.jpg", "list.csv")

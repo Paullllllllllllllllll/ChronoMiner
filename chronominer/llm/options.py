@@ -3,7 +3,7 @@
 :func:`request_plan` turns a :class:`~chronominer.spec.ModelSpec`, the
 model's capabilities and the settings into the shared
 :class:`~chronominer.common.provider_requests.RequestPlan`, whose
-request parameters (:func:`request_kwargs`) every batch body carries and
+request parameters every batch body carries and
 every synchronous chat model takes as constructor kwargs
 (:func:`constructor_kwargs`), together with what the provider's LangChain
 class needs beyond them, the API key excepted: the model, timeouts
@@ -31,7 +31,6 @@ from chronominer.common.http_timeouts import build_httpx_timeout
 from chronominer.common.provider_requests import (
     RequestPlan,
     chat_model_fields,
-    request_params,
 )
 from chronominer.common.request_options import (
     ROUTED_LIMIT,
@@ -58,7 +57,6 @@ __all__ = [
     "endpoint_of",
     "model_capabilities",
     "output_limit",
-    "request_kwargs",
     "request_plan",
     "response_format_for",
 ]
@@ -184,19 +182,6 @@ def request_plan(
     )
 
 
-def request_kwargs(
-    model: ModelSpec, settings: Settings, caps: Capabilities | None = None
-) -> dict[str, Any]:
-    """Return the request parameters every call of *model* sends.
-
-    Raises:
-        ValueError: The provider is unknown, or a custom model names no
-            endpoint.
-        SettingsError: The named endpoint is not defined.
-    """
-    return request_params(request_plan(model, settings, caps))
-
-
 def _httpx_timeout(settings: Settings) -> Any:
     timeouts = settings.timeouts
     return build_httpx_timeout(
@@ -275,7 +260,7 @@ def constructor_kwargs(
     """Return the constructor kwargs of *model*'s chat model, without its key.
 
     *caps* defaults to :func:`model_capabilities`. SDK retries are off; the
-    request parameters are those of :func:`request_kwargs`, under the
+    request parameters are those of :func:`request_plan`, under the
     class's field names (:func:`~chronominer.common.provider_requests.
     chat_model_fields`).
 

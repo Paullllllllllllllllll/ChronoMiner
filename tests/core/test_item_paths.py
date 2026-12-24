@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from chronominer.discovery import item_paths, output_names, prepare_item_paths
+from chronominer.discovery import item_paths, output_names
 
 
 @pytest.fixture
@@ -70,29 +70,3 @@ def test_an_item_outside_the_input_root_mirrors_into_the_output_folder(
 def test_long_stems_stay_whole_in_output_names() -> None:
     stem = "Annual Price Register 1931 " * 6
     assert output_names(stem) == (f"{stem}_output.json", f"{stem}_output.csv")
-
-
-@pytest.mark.unit
-def test_prepare_creates_only_the_output_folder(tmp_path: Path, pdf: Path) -> None:
-    paths = prepare_item_paths(
-        pdf, output_dir=tmp_path / "out", layout="mirror", input_root=tmp_path / "in"
-    )
-    assert paths.folder.is_dir()
-    assert list(paths.folder.iterdir()) == []
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize("layout", ["flat", "mirror"])
-def test_prepare_writes_no_file_in_any_layout(
-    tmp_path: Path, pdf: Path, layout: str
-) -> None:
-    out = tmp_path / "out"
-    prepare_item_paths(pdf, output_dir=out, layout=layout, input_root=pdf.parent)
-    assert [path for path in out.rglob("*") if path.is_file()] == []
-
-
-@pytest.mark.unit
-def test_beside_the_input_prepare_creates_nothing(pdf: Path) -> None:
-    before = sorted(pdf.parent.iterdir())
-    prepare_item_paths(pdf, output_dir=None, layout="flat", input_root=pdf.parent)
-    assert sorted(pdf.parent.iterdir()) == before

@@ -49,11 +49,7 @@ transaction. An unleased write first flags stale the document's unleased
 rows of every unit kind whose ``input_sha256`` differs, so answers about
 two versions of an input never mix, and refuses
 (:class:`DocumentChangedError`) when the stored document the run saw at
-planning (``seen_doc_id``) is gone or replaced, as after a drop. Inside a
-tool's own write transactions,
-:func:`mark_stale_for_document` and :func:`mark_stale_for_requests` flag
-rows of one document whose inputs changed (every row of a request goes
-stale with any of its rows, since its answers were formed together).
+planning (``seen_doc_id``) is gone or replaced, as after a drop.
 :func:`reusable_answers` finds the answers a run may keep; a caller that
 keeps them must pass them to :func:`republish_answers`, which appends them
 again under its run with the unit's current locator and ordinal, under the
@@ -83,8 +79,6 @@ __all__ = [
     "DocumentChangedError",
     "RowContext",
     "answer_rows",
-    "mark_stale_for_document",
-    "mark_stale_for_requests",
     "record_answers",
     "republish_answers",
     "reusable_answers",
@@ -492,54 +486,6 @@ async def republish_answers(
         return count
 
     return await _write_for(store, next(iter(doc_ids)), lease, write)
-
-
-def mark_stale_for_requests(
-    connection: sqlite3.Connection, document: str, request_sha256s: Sequence[str]
-) -> int:
-    """Flag every row of *document*'s requests *request_sha256s*; return the count."""
-    cursor = connection.execute(
-        f"UPDATE {TABLE} SET stale = 1 WHERE stale = 0 AND document = ? "
-        "AND request_sha256 IN (SELECT value FROM json_each(?))",
-        (document, json.dumps(list(request_sha256s))),
-    )
-    return int(cursor.rowcount)
-
-
-def mark_stale_for_document(
-    connection: sqlite3.Connection,
-    document: str,
-    *,
-    unit: str | None = None,
-    ordinal: int | None = None,
-) -> int:
-    """Flag the rows of *document* and every row of the requests they share.
-
-    *unit* narrows the rows to one unit kind and *ordinal* (which needs
-    *unit*) to one unit, such as a re-extracted chunk. Rows of other
-    documents are never flagged. Returns the number of rows flagged.
-
-    Raises:
-        ValueError: *ordinal* is given without *unit*.
-    """
-    if ordinal is not None and unit is None:
-        raise ValueError("an ordinal needs its unit kind")
-    where = ["document = ?", "stale = 0"]
-    params: list[Any] = [document]
-    if unit is not None:
-        where.append("unit = ?")
-        params.append(unit)
-    if ordinal is not None:
-        where.append("ordinal = ?")
-        params.append(ordinal)
-    requests = [
-        str(row[0])
-        for row in connection.execute(
-            f"SELECT DISTINCT request_sha256 FROM {TABLE} WHERE {' AND '.join(where)}",
-            params,
-        )
-    ]
-    return mark_stale_for_requests(connection, document, requests) if requests else 0
 
 
 _REUSABLE: Final = f"""

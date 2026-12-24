@@ -15,7 +15,6 @@ page that failed to render included.
 
 from __future__ import annotations
 
-import base64
 import logging
 from collections.abc import AsyncIterator, Iterable, Mapping
 from dataclasses import dataclass, field, replace
@@ -42,7 +41,6 @@ from chronominer.common.native import (
     validate_image_settings,
 )
 from chronominer.llm.capabilities import ORIGINAL_MAX_SIDE, detect_capabilities
-from chronominer.llm.media import SUPPORTED_IMAGE_FORMATS
 from chronominer.spec import IMAGE_PRESETS, ImageSpec
 
 __all__ = [
@@ -54,7 +52,6 @@ __all__ = [
     "FolderPages",
     "PageImage",
     "detect_model_type",
-    "encode_image_to_base64",
     "file_provenance",
     "image_section",
     "load_image",
@@ -354,16 +351,3 @@ def file_provenance(
             {**settings, "model_type": model_type}
         ),
     }
-
-
-def encode_image_to_base64(image_path: Path) -> tuple[str, str]:
-    """Return the base64 text and MIME type of an image file, unchanged.
-
-    Raises:
-        ValueError: The file type is not a supported image format.
-    """
-    ext = image_path.suffix.lower()
-    mime_type = SUPPORTED_IMAGE_FORMATS.get(ext)
-    if not mime_type:
-        raise ValueError(f"Unsupported image format: {ext}")
-    return base64.b64encode(image_path.read_bytes()).decode("utf-8"), mime_type

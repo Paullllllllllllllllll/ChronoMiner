@@ -22,7 +22,6 @@ from .responses import unwrap_raw_response
 __all__ = [
     "Usage",
     "UsageTotals",
-    "additive_cache_tokens",
     "coerce_token_count",
     "usage_from_exception",
     "usage_from_response",
@@ -121,18 +120,6 @@ def usage_metadata_folds_cache(usage_meta: Mapping[str, Any]) -> bool:
     cache into ``input_tokens`` and ``total_tokens``.
     """
     return isinstance(usage_meta.get("input_token_details"), dict)
-
-
-def additive_cache_tokens(usage_meta: Mapping[str, Any], target: Any) -> int:
-    """Return cache tokens reported beside a cache-exclusive input count.
-
-    Reads ``cache_read_input_tokens`` and ``cache_creation_input_tokens`` from
-    the usage metadata, then from the raw provider usage on the message
-    (``response_metadata["usage"]`` or a ``usage`` attribute), and returns
-    their sum. Call it only when :func:`usage_metadata_folds_cache` is False.
-    """
-    read, written = _additive_cache(usage_meta, target)
-    return read + written
 
 
 def _additive_cache(usage_meta: Mapping[str, Any], target: Any) -> tuple[int, int]:

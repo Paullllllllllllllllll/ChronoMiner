@@ -19,7 +19,6 @@ from chronominer.extract.chunks import extract_payload
 from chronominer.extract.images import (
     FolderPages,
     PageImage,
-    encode_image_to_base64,
     load_image,
     stream_pages,
 )
@@ -163,24 +162,6 @@ class TestImageFiles:
         page = load_image(path, 4, IMG_CFG, "openai")
         assert page.image_name == "scan.png"
         assert page.index == 4
-
-    def test_png_is_encoded_unchanged(self, tmp_path: Path) -> None:
-        path = tmp_path / "tiny.png"
-        Image.new("RGB", (1, 1), (255, 0, 0)).save(path, format="PNG")
-        data, mime_type = encode_image_to_base64(path)
-        assert mime_type == "image/png"
-        assert base64.b64decode(data) == path.read_bytes()
-
-    def test_mime_type_follows_the_suffix(self, tmp_path: Path) -> None:
-        path = tmp_path / "tiny.jpg"
-        Image.new("RGB", (2, 2), (0, 255, 0)).save(path, format="JPEG")
-        assert encode_image_to_base64(path)[1] == "image/jpeg"
-
-    def test_unsupported_suffix_raises(self, tmp_path: Path) -> None:
-        path = tmp_path / "file.xyz"
-        path.write_bytes(b"nothing")
-        with pytest.raises(ValueError, match="Unsupported image format"):
-            encode_image_to_base64(path)
 
 
 class TestPageChunks:

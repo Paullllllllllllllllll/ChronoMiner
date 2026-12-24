@@ -243,7 +243,6 @@ def test_inventory_describes_a_folder_of_every_kind(mixed_folder: Path) -> None:
     inventory = take_inventory(mixed_folder)
     assert inventory.describe() == "1 text file, 1 PDF, 2 pages, 1 image"
     assert [item.type for item in inventory.items] == ["text", "pdf", "image"]
-    assert inventory.input_type == "mixed"
     assert inventory.label(0) == "   1  ledger.txt  (text file)"
     assert inventory.label(1) == "   2  book.pdf  (PDF, 2 pages)"
     assert inventory.label(2) == "   3  scan.png  (image)"
@@ -278,12 +277,11 @@ def test_inventory_of_single_inputs(
     assert take_inventory(scanned_pdf).describe() == "1 PDF, 3 pages"
     folder = take_inventory(image_folder)
     assert folder.describe() == "3 images"
-    assert folder.input_type == "image"
     assert take_inventory(mixed_folder / "scan.png").describe() == "1 image"
     assert take_inventory(mixed_folder / "missing").describe() == "nothing to process"
     sidecar = text_with_ranges.with_name("ledger_line_ranges.txt")
     assert take_inventory(sidecar).describe() == "nothing to process"
-    assert take_inventory(mixed_folder / "missing").input_type is None
+    assert take_inventory(mixed_folder / "missing").items == ()
 
 
 def test_recursive_inventory_finds_files_in_subfolders(tmp_path: Path) -> None:

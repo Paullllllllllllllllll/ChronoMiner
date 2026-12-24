@@ -28,14 +28,12 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable, Iterable, Sequence
-from typing import Any
 
 __all__ = [
     "DEFAULT_RATE_LIMITS",
     "RateLimitWaitAborted",
     "RateLimiter",
     "RateLimiterRegistry",
-    "parse_rate_limits",
 ]
 
 logger = logging.getLogger(__name__)
@@ -166,33 +164,6 @@ class RateLimiter:
             self.error_multiplier = min(
                 self.max_error_multiplier, self.error_multiplier * factor
             )
-
-
-def parse_rate_limits(
-    raw: Any, default: Sequence[tuple[int, int]] = DEFAULT_RATE_LIMITS
-) -> list[tuple[int, int]]:
-    """Parse a list of ``[max_requests, window_seconds]`` pairs from settings.
-
-    Malformed or non-positive entries are skipped with a warning; ``default``
-    is returned when the value is not a list or no entry is usable.
-    """
-    if not isinstance(raw, list | tuple):
-        return list(default)
-    limits: list[tuple[int, int]] = []
-    for item in raw:
-        if not (isinstance(item, list | tuple) and len(item) == 2):
-            logger.warning("Skipping malformed rate limit entry: %r", item)
-            continue
-        try:
-            max_requests, window_seconds = int(item[0]), int(item[1])
-        except (TypeError, ValueError):
-            logger.warning("Skipping non-integer rate limit entry: %r", item)
-            continue
-        if max_requests < 1 or window_seconds <= 0:
-            logger.warning("Skipping non-positive rate limit entry: %r", item)
-            continue
-        limits.append((max_requests, window_seconds))
-    return limits or list(default)
 
 
 class RateLimiterRegistry:
