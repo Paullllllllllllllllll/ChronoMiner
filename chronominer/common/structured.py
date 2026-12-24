@@ -619,8 +619,9 @@ class StructuredResult:
     ``fallback`` marks an Anthropic schema that was rejected as too complex,
     or has more union parameters than :data:`ANTHROPIC_UNION_LIMIT`, and was
     replaced by prompted JSON. ``outcome`` is how the last response ended
-    (:func:`~.responses.inspect_response`); a content filter, a refusal or
-    a truncated answer is ``stopped`` and never usable.
+    (:func:`~.responses.inspect_response`); a content filter, a refusal, a
+    truncated answer or one that missed the enforced schema is ``stopped``
+    and never usable.
     """
 
     response_format: ResponseFormat
@@ -759,7 +760,8 @@ async def structured_call(
     truncation, see :class:`~.responses.ResponseOutcome`), and a ``text``
     answer return at once; a stopped answer is never validated or retried
     here, since the same request would end the same way. A JSON answer that
-    fails validation is requested again up to
+    fails validation, and an answer the provider reports as missing the
+    enforced schema, empty or not, are requested again up to
     ``request.validation_retries`` times. Exceptions from
     *invoke* propagate, except an Anthropic schema rejection, which falls
     back to prompted JSON. An Anthropic schema over
@@ -796,15 +798,15 @@ async def structured_call(
         stopped = outcome.stops_page
         data: dict[str, Any] | None = None
         error: str | None = None
-        if not text:
+        if outcome.retryable:
+            error = outcome.message
+        elif not text:
             error = "empty response"
         elif request.response_format != "text" and not stopped:
             data, error = validate_json(text, request.required_keys)
-        done = (
-            error is None
-            or stopped
-            or not text
-            or retries >= request.validation_retries
+        final = error is None or stopped or not text
+        done = (final and not outcome.retryable) or (
+            retries >= request.validation_retries
         )
         if done:
             return StructuredResult(

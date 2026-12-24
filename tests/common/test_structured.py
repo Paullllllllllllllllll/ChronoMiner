@@ -453,6 +453,27 @@ def test_json_validation_budget_exhausted_reports_reason() -> None:
     assert result.data == {"transcription": "x"}
 
 
+@pytest.mark.parametrize("content", ["", json.dumps(ANSWER)])
+@pytest.mark.parametrize("retries", [0, 1])
+def test_an_answer_that_missed_the_schema_is_requested_again(
+    content: str, retries: int
+) -> None:
+    missed = AIMessage(
+        content=content,
+        response_metadata={"stop_reason": "schema_enforcement_failed"},
+    )
+    model = FakeModel([missed, json.dumps(ANSWER)])
+    request = StructuredRequest(
+        "anthropic", "schema", TRANSCRIPTION_SPEC, validation_retries=retries
+    )
+
+    result = run(structured_call(model, MESSAGES, request))
+
+    assert len(model.log) == retries + 1
+    assert result.ok is bool(retries)
+    assert result.outcome.kind == ("ok" if retries else "schema_failed")
+
+
 def test_json_without_retries_returns_first_failure() -> None:
     model = FakeModel(["[1, 2]"])
     request = StructuredRequest("custom", "json", TRANSCRIPTION_SPEC)

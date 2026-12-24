@@ -4,10 +4,11 @@
 ``AIMessage``, or the ``with_structured_output(include_raw=True)`` dict with
 its ``raw`` message and ``parsing_error``. ``outcome_of`` classifies the
 same status fields given as a dict, as the batch backends read them from a
-result record. Content-filter stops, refusals and answers cut at the
-output-token limit end a unit at once, in synchronous calls and batch
+result record. Content-filter stops, refusals and answers cut at a
+token limit end a unit at once, in synchronous calls and batch
 results alike, because a retry with the same request would get the same
-answer; none of them is ever kept as a success.
+answer. An answer that missed the enforced schema may succeed when the
+request is sent again. None of them is ever kept as a success.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ __all__ = [
     "unwrap_raw_response",
 ]
 
-ResponseKind = Literal["ok", "content_filter", "refusal", "truncated"]
+ResponseKind = Literal["ok", "content_filter", "refusal", "truncated", "schema_failed"]
 """How a response ended; every kind but ``ok`` fails the unit and is stored
 as its ``error_type``."""
 
@@ -52,7 +53,8 @@ _LABELS: Mapping[str, str] = MappingProxyType(
     {
         "content_filter": "Response stopped by the provider's content filter",
         "refusal": "Model refused the request",
-        "truncated": "Response truncated at the output-token limit",
+        "truncated": "Response truncated at a token limit",
+        "schema_failed": "Response does not match the enforced schema",
         "ok": "Response completed",
     }
 )
@@ -62,8 +64,8 @@ _LABELS: Mapping[str, str] = MappingProxyType(
 class ResponseOutcome:
     """The kind of ending and, when known, the reason the provider gave.
 
-    ``content_filter``, ``refusal`` and ``truncated`` stop the unit; ``ok``
-    leaves the response to the caller's empty-content and schema checks.
+    Every kind but ``ok`` stops the unit; ``ok`` leaves the response to the
+    caller's empty-content and schema checks.
     """
 
     kind: ResponseKind
@@ -71,12 +73,17 @@ class ResponseOutcome:
 
     @property
     def stops_page(self) -> bool:
-        """Whether this outcome fails the unit without further retries.
+        """Whether this outcome fails the unit.
 
         A truncated answer is never kept, not even as plain text: a retry
         with the same output limit would be cut again.
         """
         return self.kind != "ok"
+
+    @property
+    def retryable(self) -> bool:
+        """Whether the same request may succeed when it is sent again."""
+        return self.kind == "schema_failed"
 
     @property
     def message(self) -> str:
@@ -153,11 +160,11 @@ def _block_reason(meta: Mapping[str, Any]) -> str | None:
 
 
 def _truncation_reason(meta: Mapping[str, Any], incomplete: str | None) -> str | None:
-    """Return the field that reports a stop at the output-token limit."""
+    """Return the field that reports a stop at a token limit."""
     if incomplete == "max_output_tokens":
         return "incomplete_details.reason=max_output_tokens"
-    if meta.get("stop_reason") == "max_tokens":
-        return "stop_reason=max_tokens"
+    if meta.get("stop_reason") in ("max_tokens", "model_context_window_exceeded"):
+        return f"stop_reason={meta['stop_reason']}"
     if meta.get("finish_reason") in ("MAX_TOKENS", "length"):
         return f"finish_reason={meta['finish_reason']}"
     return None
@@ -175,8 +182,10 @@ def outcome_of(meta: Mapping[str, Any], refusal: str | None = None) -> ResponseO
     ``BLOCKLIST`` and ``SPII`` included, and a prompt Gemini blocked
     outright) wins over a refusal, and a refusal over truncation (OpenAI's
     ``incomplete_details.reason`` ``max_output_tokens``, Anthropic's
-    ``stop_reason`` ``max_tokens``, Gemini's ``finish_reason``
-    ``MAX_TOKENS`` or the Chat Completions ``length``).
+    ``stop_reason`` ``max_tokens`` or ``model_context_window_exceeded``,
+    Gemini's ``finish_reason`` ``MAX_TOKENS`` or the Chat Completions
+    ``length``). Anthropic's
+    ``stop_reason`` ``schema_enforcement_failed`` is ``schema_failed``.
     """
     incomplete = _incomplete_reason(meta)
     finish = meta.get("finish_reason")
@@ -200,6 +209,8 @@ def outcome_of(meta: Mapping[str, Any], refusal: str | None = None) -> ResponseO
     truncation = _truncation_reason(meta, incomplete)
     if truncation is not None:
         return ResponseOutcome("truncated", truncation)
+    if meta.get("stop_reason") == "schema_enforcement_failed":
+        return ResponseOutcome("schema_failed", "stop_reason=schema_enforcement_failed")
     return ResponseOutcome("ok")
 
 

@@ -128,7 +128,9 @@ _NO_SAMPLERS_CLAUDE = (
     "claude-mythos-5",
     "claude-sonnet-5",
     "claude-opus-5-5",
+    "claude-opus-5-6",
     "claude-sonnet-5-5",
+    "claude-sonnet-5-6",
     "claude-haiku-5-5",
 )
 _GLM_DIRECT = (
@@ -225,6 +227,17 @@ STRUCTURE: tuple[AddRule | DropRule | Rematch, ...] = (
         _AN + "models/overview: Mythos 5, 5.1 and 5.2 share Fable's capabilities",
         like="claude-fable-5",
         prefixes=("claude-mythos-5",),
+    ),
+    *(
+        AddRule(
+            f"{family}.6",
+            family,
+            _AN + "build-with-claude/thinking/reference/configuration: "
+            f"{family}.6 rejects disabled thinking",
+            like=family,
+            prefixes=(f"{family}-6", f"{family}.6"),
+        )
+        for family in ("claude-opus-5", "claude-sonnet-5")
     ),
     # Google
     DropRule("gemma-3-27b-it", _GG + "gemma: the API serves only two Gemma 4 ids"),

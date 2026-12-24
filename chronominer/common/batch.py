@@ -267,9 +267,9 @@ class BatchResultItem:
 
     ``outcome`` is how a returned response ended, read as
     :func:`~.responses.inspect_response` reads a synchronous one. A content
-    filter, a refusal or a truncated answer fails the item (``error`` is the
-    outcome's message and ``error_code`` its kind), as it fails a
-    synchronous unit.
+    filter, a refusal, a truncated answer or one that missed the enforced
+    schema fails the item (``error`` is the outcome's message and
+    ``error_code`` its kind), as it fails a synchronous unit.
     """
 
     custom_id: str

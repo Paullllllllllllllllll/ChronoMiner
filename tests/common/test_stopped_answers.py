@@ -80,6 +80,7 @@ def _call(model: _Model, response_format: str = "json") -> Any:
     "metadata",
     [
         {"stop_reason": "max_tokens"},
+        {"stop_reason": "model_context_window_exceeded"},
         {"finish_reason": "MAX_TOKENS"},
         {"status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"}},
     ],

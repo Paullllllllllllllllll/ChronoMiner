@@ -38,7 +38,12 @@ from langchain_core.exceptions import (
     ModelError,
 )
 
-from .responses import inspect_response, stop_of, unwrap_raw_response
+from .responses import (
+    ResponseOutcome,
+    inspect_response,
+    stop_of,
+    unwrap_raw_response,
+)
 
 if TYPE_CHECKING:
     from .usage import Usage
@@ -484,11 +489,13 @@ class HttpAttempt:
         response: Any = None,
         usage: Usage | None = None,
         error: BaseException | None = None,
+        outcome: ResponseOutcome | None = None,
     ) -> None:
         """Build the attempt's record and await the recorder with it.
 
         The raw body is the last response captured; without one, the SDK
-        object *response* is dumped and marked ``sdk``.
+        object *response* is dumped and marked ``sdk``. *outcome* is how a
+        raw SDK response ended, which ``inspect_response`` cannot read.
         """
         if not self.active:
             return
@@ -509,7 +516,7 @@ class HttpAttempt:
         if response is not None and error is None:
             if captured is not None:
                 carry_prompt_feedback(response, captured.body)
-            outcome = inspect_response(response)
+            outcome = outcome or inspect_response(response)
             if outcome.stops_page:
                 message, kind = outcome.message, outcome.kind
         provider, model, role, attempt, label = self._identity

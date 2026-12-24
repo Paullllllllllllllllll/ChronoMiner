@@ -584,6 +584,7 @@ OUTPUT_LIMIT_FAMILIES: frozenset[str] = _documented_limits(FAMILIES)
 AUDIO_FAMILIES: frozenset[str] = frozenset(
     {
         "openai-audio",
+        "gpt-6.3-astra",
         "gemini-4-carbon",
         "gemini-4-neon",
         "gemini-4-hydrogen",
@@ -604,8 +605,8 @@ AUDIO_FAMILIES: frozenset[str] = frozenset(
         "gemini",
     }
 )
-"""Families whose models take audio input (the Gemini pages list audio input;
-the Gemini image models do not take it)."""
+"""Families whose models take audio input (the pages of GPT-6.3 Astra and the
+Gemini models list it; the Gemini image models do not take it)."""
 
 SPEECH_TO_TEXT_FAMILIES: frozenset[str] = frozenset({"openai-audio"})
 """Families served only by OpenAI's transcription endpoint."""

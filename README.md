@@ -1,4 +1,4 @@
-# ChronoMiner v1.23.0
+# ChronoMiner v1.23.1
 
 <img src="assets/logo.svg" alt="ChronoMiner logo" width="64" align="right">
 
@@ -671,15 +671,16 @@ tier, with one warning per run. An effort a model does not document becomes the 
 level it does, or its highest, with one warning per run: for example `none` and
 `minimal` become `low` on gpt-6-astra, gpt-6.1-sol, gpt-6.2-sol, gpt-6.2-astra and
 gpt-6.3-astra, and Gemini `minimal` becomes `low` on Gemini 3.1 Pro and 3.7/3.8 Flash.
-`xhigh` and `max` reach Gemini Helium, Neon and Hydrogen as `xhigh`, other Gemini models
-as `high`. The verbosity reaches the GPT-5 and GPT-6 reasoning models only;
-`chat-latest` is not a reasoning model. A set `prompt_cache_retention` goes to the
-models documented for extended retention, and GPT-5.6 and later get
-`prompt_cache_options` with a `30m` TTL instead, in synchronous and batch requests
-alike; other models get neither. Unset image options take the preset of the model's
-family (OpenRouter models that of the family their name names, Claude, Gemini or OpenAI;
-other OpenRouter models the custom preset); every family sends colour JPEG at quality
-95:
+Claude Haiku 5.5, Opus 5, Sonnet 5 and Sonnet 5.5 stop thinking at `none`; Opus 5.5,
+Opus 5.6, Sonnet 5.6, Fable and Mythos always think and get `low`. `xhigh` and `max`
+reach Gemini Helium, Neon and Hydrogen as `xhigh`, other Gemini models as `high`. The
+verbosity reaches the GPT-5 and GPT-6 reasoning models only; `chat-latest` is not a
+reasoning model. A set `prompt_cache_retention` goes to the models documented for
+extended retention, and GPT-5.6 and later get `prompt_cache_options` with a `30m` TTL
+instead, in synchronous and batch requests alike; other models get neither. Unset image
+options take the preset of the model's family (OpenRouter models that of the family
+their name names, Claude, Gemini or OpenAI; other OpenRouter models the custom preset);
+every family sends colour JPEG at quality 95:
 
 | Family | `--dpi` | `--image-detail` | Format | JPEG quality | Grayscale |
 | --- | --- | --- | --- | --- | --- |
@@ -1066,7 +1067,7 @@ chunks after it are not rendered and stay pending.
 `batch check` finds the databases below `--input`, finalizes every finished batch
 into the store, renders the affected documents and deletes the batch's files at the
 provider; failed requests become failed chunks for `repair`, and so do refusals,
-content-filter stops and answers cut at the output-token limit. A submission whose
+content-filter stops and answers cut at a token limit. A submission whose
 create got no confirmed response, or that a killed process left without a provider
 batch ID, is unresolved, and its chunks are never resubmitted automatically. OpenAI
 and Google batches name their submission and are adopted when exactly one matches.

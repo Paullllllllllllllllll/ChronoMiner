@@ -46,6 +46,8 @@ __all__ = [
     "OpenAIBatchBackend",
     "coerce_file_id",
     "parse_result_lines",
+    "response_outcome",
+    "response_text",
     "usage_from_body",
 ]
 
@@ -165,7 +167,7 @@ def _message_parts(body: dict[str, Any]) -> list[dict[str, Any]]:
     return parts
 
 
-def _output_text(body: dict[str, Any]) -> str:
+def response_text(body: dict[str, Any]) -> str:
     """Concatenate every ``output_text`` part of every message item."""
     return "".join(
         str(part.get("text") or "")
@@ -174,7 +176,7 @@ def _output_text(body: dict[str, Any]) -> str:
     )
 
 
-def _outcome(body: dict[str, Any]) -> ResponseOutcome:
+def response_outcome(body: dict[str, Any]) -> ResponseOutcome:
     """Return how a Responses API body ended: status and refusal parts."""
     refusal = None
     for part in _message_parts(body):
@@ -214,9 +216,9 @@ def _parse_record(record: dict[str, Any], origin: ResultOrigin) -> BatchResultIt
 
     if not isinstance(body, dict):
         body = {}
-    item.text = _output_text(body)
+    item.text = response_text(body)
     item.settle(
-        _outcome(body),
+        response_outcome(body),
         "No text content in OpenAI batch response "
         f"(status={body.get('status') or 'unknown'})",
     )

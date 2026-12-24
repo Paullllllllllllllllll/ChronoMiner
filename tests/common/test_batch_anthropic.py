@@ -15,7 +15,10 @@ from chronominer.common.batch import (
     BatchRequest,
     BatchStatus,
 )
-from chronominer.common.batch_anthropic import AnthropicBatchBackend
+from chronominer.common.batch_anthropic import (
+    AnthropicBatchBackend,
+    parse_result,
+)
 from chronominer.common.usage import Usage
 from tests.common.submission import submit
 
@@ -250,6 +253,14 @@ class TestResults:
         assert refused.error == "Model refused the request: stop_reason=refusal"
         assert (cut.success, cut.outcome.kind) == (False, "truncated")
         assert cut.error_code == "truncated"
+
+    def test_an_answer_that_missed_the_schema_fails(self) -> None:
+        text = {"type": "text", "text": '{"a": 1}'}
+        message = _message(text, stop_reason="schema_enforcement_failed")
+        item = parse_result(
+            {"custom_id": "a", "result": {"type": "succeeded", "message": message}}
+        )
+        assert (item.success, item.error_code) == (False, "schema_failed")
 
     def test_running_batch_is_not_ready(self, client: FakeAnthropic) -> None:
         client.batches.records["b1"] = _batch("b1", "in_progress", processing=1)

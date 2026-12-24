@@ -140,7 +140,7 @@ def test_the_thinking_budget_leaves_room_for_the_answer(
 @pytest.mark.parametrize(
     ("model", "levels"),
     [
-        ("claude-opus-5-5", [None, "low", "low", "medium", "high", "xhigh", "max"]),
+        ("claude-opus-5-5", ["low", "low", "low", "medium", "high", "xhigh", "max"]),
         ("claude-sonnet-4-6", [None, "low", "low", "medium", "high", "high", "max"]),
     ],
 )

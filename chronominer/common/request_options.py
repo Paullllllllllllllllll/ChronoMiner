@@ -98,7 +98,7 @@ ANTHROPIC_EFFORTS: Mapping[str, str] = MappingProxyType(
 
 The Messages API takes low, medium, high, xhigh and max
 (``anthropic.types.OutputConfigParam``); minimal takes low, the lowest
-level, and none sends no effort (and no thinking).
+level, and none sends no effort, except to :data:`ANTHROPIC_ALWAYS_THINKS`.
 """
 ANTHROPIC_EFFORT_LEVELS: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
@@ -113,7 +113,9 @@ ANTHROPIC_EFFORT_LEVELS: Mapping[str, tuple[str, ...]] = MappingProxyType(
                 "claude-mythos-5",
                 "claude-sonnet-5",
                 "claude-opus-5.5",
+                "claude-opus-5.6",
                 "claude-sonnet-5.5",
+                "claude-sonnet-5.6",
                 "claude-haiku-5.5",
             ),
             ANTHROPIC_EFFORT_ORDER,
@@ -125,6 +127,28 @@ ANTHROPIC_EFFORT_LEVELS: Mapping[str, tuple[str, ...]] = MappingProxyType(
 A level a family lacks steps down to the next lower level it has; families
 not listed send no effort.
 """
+ANTHROPIC_THINKING_OFF: Mapping[str, str] = MappingProxyType(
+    {
+        "claude-haiku-5.5": "disabled",
+        "claude-opus-5": "disabled",
+        "claude-sonnet-5": "disabled",
+        "claude-sonnet-5.5": "between_tools",
+    }
+)
+"""The ``thinking.type`` that turns thinking off, for the Claude families that
+think by default and allow it
+(platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration)."""
+ANTHROPIC_ALWAYS_THINKS = frozenset(
+    {
+        "claude-fable-5",
+        "claude-mythos-5",
+        "claude-opus-5.5",
+        "claude-opus-5.6",
+        "claude-sonnet-5.6",
+    }
+)
+"""The Claude families that reject every value that turns thinking off; effort
+none sends them the lowest effort."""
 ANTHROPIC_BUDGETS: Mapping[str, int] = MappingProxyType(
     {
         "minimal": 1024,
@@ -336,9 +360,16 @@ def anthropic_effort(
 ) -> str | None:
     """Return Anthropic's ``output_config.effort`` level, or None to send none.
 
-    *effort* steps down to the next lower level *family* has; effort none and
-    families not listed send none.
+    *effort* steps down to the next lower level *family* has. Effort none is
+    the lowest level for a family that always thinks, which is logged once,
+    and sends none elsewhere, as do families not listed.
     """
+    if effort == "none" and family in ANTHROPIC_ALWAYS_THINKS:
+        effort = ANTHROPIC_EFFORT_ORDER[0]
+        _log_once(
+            (family, "none", effort),
+            "Model family %s does not take reasoning effort %r; sending %r",
+        )
     wanted = ANTHROPIC_EFFORTS.get(effort) if effort is not None else None
     allowed = ANTHROPIC_EFFORT_LEVELS.get(family)
     if allowed is None or wanted is None:
@@ -355,14 +386,18 @@ def anthropic_thinking(
     *,
     model: str = "",
 ) -> dict[str, Any] | None:
-    """Return Anthropic's ``thinking`` block, or None when thinking stays off.
+    """Return Anthropic's ``thinking`` block, or None to send none.
 
     Adaptive-thinking models take ``{"type": "adaptive"}``; the other
     reasoning models the effort's budget below the output limit *limit*,
-    leaving room for the answer. No effort, effort none and a model without
-    thinking send none.
+    leaving room for the answer. Effort none turns thinking off where a model
+    thinks by default and allows it (:data:`ANTHROPIC_THINKING_OFF`) and sends
+    none elsewhere, as do no effort and a model without thinking.
     """
-    if not caps.supports_reasoning_effort or not effort or effort == "none":
+    if effort == "none" and caps.family in ANTHROPIC_THINKING_OFF:
+        return {"type": ANTHROPIC_THINKING_OFF[caps.family]}
+    off = effort == "none" and caps.family not in ANTHROPIC_ALWAYS_THINKS
+    if not caps.supports_reasoning_effort or not effort or off:
         return None
     if caps.uses_adaptive_thinking:
         return {"type": "adaptive"}

@@ -1,5 +1,15 @@
 # Changelog
 
+- **v1.23.1** (24 December 2026) -- Reasoning effort `none` turns thinking off on the
+  Claude models that think by default and allow it (Haiku 5.5, Opus 5, Sonnet 5, Sonnet
+  5.5) and becomes `low` on those that always think (Opus 5.5 and 5.6, Sonnet 5.6,
+  Fable, Mythos), which ran at their default effort until now. An answer that Anthropic
+  reports as missing the enforced schema (`stop_reason` `schema_enforcement_failed`) no
+  longer counts as a success: a synchronous call sends the request again within
+  `retry.validation_attempts`, else the unit fails with `error_type` `schema_failed`, as
+  a batch item does. An answer that stopped because the model's context window was full
+  (`stop_reason` `model_context_window_exceeded`) fails as `truncated` instead of being
+  kept as complete.
 - **v1.23.0** (24 December 2026) -- The model tables are brought up to 24 December 2026.
   Gemini Helium gets its own thinking levels and its output limit of 65,536 tokens
   instead of 8,192, which cut long pages short; Gemini Carbon is held to the 32,768

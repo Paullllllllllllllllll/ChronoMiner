@@ -61,12 +61,47 @@ def _plan(
     return RequestPlan.resolve(provider, model, caps, RULES, effort=effort, **values)
 
 
-@pytest.mark.parametrize("model", ["claude-haiku-5-5", "claude-haiku-4-5"])
+@pytest.mark.parametrize("model", ["claude-opus-4-8", "claude-haiku-4-5"])
 def test_effort_none_sends_neither_thinking_nor_effort(model: str) -> None:
     params = request_params(_plan("anthropic", model, "none"))
 
     assert "thinking" not in params
     assert "output_config" not in params
+
+
+@pytest.mark.parametrize(
+    ("model", "value"),
+    [
+        ("claude-haiku-5-5", "disabled"),
+        ("claude-opus-5", "disabled"),
+        ("claude-sonnet-5", "disabled"),
+        ("claude-sonnet-5-5", "between_tools"),
+    ],
+)
+def test_effort_none_turns_default_thinking_off(model: str, value: str) -> None:
+    params = request_params(_plan("anthropic", model, "none"))
+
+    assert params["thinking"] == {"type": value}
+    assert "output_config" not in params
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "claude-opus-5-5",
+        "claude-opus-5-6",
+        "claude-sonnet-5-6",
+        "claude-fable-5-2",
+        "claude-mythos-5-2",
+    ],
+)
+def test_effort_none_is_the_lowest_effort_where_claude_always_thinks(
+    model: str,
+) -> None:
+    params = request_params(_plan("anthropic", model, "none"))
+
+    assert params == request_params(_plan("anthropic", model, "low"))
+    assert params["output_config"] == {"effort": "low"}
 
 
 def test_a_claude_model_without_adaptive_thinking_gets_a_budget() -> None:

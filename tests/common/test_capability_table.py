@@ -408,8 +408,8 @@ FACTS: tuple[tuple[str, dict[str, Any]], ...] = (
             },
         )
         for m, family in (
-            ("claude-opus-5-6", "claude-opus-5"),
-            ("claude-sonnet-5-6", "claude-sonnet-5"),
+            ("claude-opus-5-6", "claude-opus-5.6"),
+            ("claude-sonnet-5-6", "claude-sonnet-5.6"),
             ("claude-fable-5-2", "claude-fable-5"),
             ("claude-mythos-5-2", "claude-mythos-5"),
         )

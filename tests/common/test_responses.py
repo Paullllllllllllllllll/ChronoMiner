@@ -52,6 +52,10 @@ class TestInspectResponse:
         ("metadata", "reason"),
         [
             ({"stop_reason": "max_tokens"}, "stop_reason=max_tokens"),
+            (
+                {"stop_reason": "model_context_window_exceeded"},
+                "stop_reason=model_context_window_exceeded",
+            ),
             ({"finish_reason": "MAX_TOKENS"}, "finish_reason=MAX_TOKENS"),
             ({"finish_reason": "length"}, "finish_reason=length"),
         ],
@@ -61,6 +65,16 @@ class TestInspectResponse:
     ) -> None:
         message = AIMessage(content="cut", response_metadata=metadata)
         assert inspect_response(message) == ResponseOutcome("truncated", reason)
+
+    def test_a_missed_schema_stops_and_may_be_sent_again(self) -> None:
+        message = AIMessage(
+            content='{"transcription": "x"}',
+            response_metadata={"stop_reason": "schema_enforcement_failed"},
+        )
+        outcome = inspect_response(message)
+        assert outcome.kind == "schema_failed"
+        assert outcome.stops_page and outcome.retryable
+        assert not inspect_response(_truncated_message()).retryable
 
     def test_include_raw_dict_unwraps_raw_message(self) -> None:
         wrapped = {"raw": _filtered_message(), "parsed": None, "parsing_error": None}
