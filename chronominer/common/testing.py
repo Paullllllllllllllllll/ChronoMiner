@@ -2,7 +2,8 @@
 
 The hermetic primitives classify environment variables, network addresses
 and subprocess launches, and record file-system writes outside allowed roots
-through an audit hook. ``ScriptedChatModel`` is a chat model whose answers
+through an audit hook. ``skip_waits`` and ``reuse_ssl_contexts`` keep tests
+from waiting. ``ScriptedChatModel`` is a chat model whose answers
 come from a responder callable; it reports every request to a recorder
 callback first. ``ScriptedPrompter`` replays wizard answers and records a
 transcript. The module imports neither pytest nor pydantic, so the installed
@@ -11,10 +12,14 @@ package can carry it.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
+import functools
 import ipaddress
 import json
 import os
+import ssl
+import time
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
@@ -31,6 +36,8 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.runnables import Runnable, RunnableConfig
 
+from .rate_limit import RateLimiterRegistry
+from .store import HEARTBEAT_TASK
 from .wizard import (
     BACK,
     BACK_TEXT,
@@ -79,6 +86,45 @@ def is_loopback_address(address: Any) -> bool:
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         return ip.ipv4_mapped.is_loopback
     return ip.is_loopback
+
+
+_REAL_SLEEP = asyncio.sleep
+
+
+def skip_waits(patch: Any) -> None:
+    """Let every sleep return at once; *patch* is a pytest ``MonkeyPatch``.
+
+    The clock of new rate limiters runs ahead by each skipped delay, so a
+    limiter's wait ends instead of polling through the real time. The lease
+    heartbeat of the store keeps its real interval.
+    """
+    skipped = 0.0
+
+    def clock() -> float:
+        return time.monotonic() + skipped
+
+    async def sleep(delay: float, result: Any = None) -> Any:
+        nonlocal skipped
+        task = asyncio.current_task()
+        if task is not None and task.get_name() == HEARTBEAT_TASK:
+            return await _REAL_SLEEP(delay, result)
+        skipped += max(delay, 0.0)
+        await _REAL_SLEEP(0)
+        return result
+
+    patch.setattr(time, "sleep", lambda _seconds: None)
+    patch.setattr(asyncio, "sleep", sleep)
+    patch.setitem(RateLimiterRegistry.__init__.__kwdefaults__, "clock", clock)
+
+
+def reuse_ssl_contexts() -> None:
+    """Build each default SSL context once for the rest of the process.
+
+    Loading the certificate bundle takes a large part of the time a provider
+    client needs to be built, and no hermetic test opens a TLS connection.
+    """
+    cached: Any = functools.cache(ssl.create_default_context)
+    ssl.create_default_context = cached
 
 
 @dataclass(frozen=True)

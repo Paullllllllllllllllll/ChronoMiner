@@ -193,20 +193,6 @@ def async_capture_hooks() -> dict[str, list[Callable[..., Awaitable[None]]]]:
     return {"request": [acapture_request], "response": [acapture_response]}
 
 
-def install_capture(client: httpx2.Client | httpx2.AsyncClient) -> None:
-    """Add the matching capture hooks to *client* once."""
-    wanted: dict[str, list[Any]] = (
-        dict(async_capture_hooks())
-        if isinstance(client, httpx2.AsyncClient)
-        else dict(capture_hooks())
-    )
-    hooks = {event: list(found) for event, found in client.event_hooks.items()}
-    for event, added in wanted.items():
-        present = hooks.setdefault(event, [])
-        present.extend(hook for hook in added if hook not in present)
-    client.event_hooks = hooks
-
-
 @dataclass(frozen=True)
 class AttemptRecord:
     """One provider attempt as stored: request, verbatim response and outcome.

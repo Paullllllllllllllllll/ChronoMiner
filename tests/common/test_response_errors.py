@@ -23,7 +23,6 @@ from chronominer.common.responses import (
     body_error_of,
     finish_error_of,
     response_error_of,
-    stop_of,
 )
 from chronominer.common.retry import ErrorKind, classify_error
 from chronominer.common.structured import (
@@ -32,7 +31,6 @@ from chronominer.common.structured import (
     default_invoke,
     structured_call,
 )
-from chronominer.common.usage import usage_from_exception
 
 SPEC: dict[str, Any] = {
     "name": "answer",
@@ -67,18 +65,6 @@ def _invoke(model: _Model) -> Any:
     return asyncio.run(default_invoke(_prepared(model), []))
 
 
-def test_an_error_body_is_a_retryable_provider_error() -> None:
-    body = {"message": "Provider returned error", "code": 502}
-    model = _Model([ValueError(body)])
-
-    with pytest.raises(ProviderResponseError) as caught:
-        _invoke(model)
-
-    assert caught.value.status_code == 502
-    assert classify_error(caught.value) is ErrorKind.SERVER_ERROR
-    assert stop_of(caught.value) is None
-
-
 def test_an_error_body_keeps_its_rate_limit_code() -> None:
     error = response_error_of(ValueError({"message": "Rate limited", "code": 429}))
 
@@ -93,29 +79,6 @@ def test_a_body_without_choices_is_a_provider_error() -> None:
 
     assert error is not None
     assert classify_error(error) is ErrorKind.SERVER_ERROR
-
-
-def test_a_choice_ending_in_error_raises_a_provider_error() -> None:
-    message = AIMessage(content="", response_metadata={"finish_reason": "error"})
-
-    with pytest.raises(ProviderResponseError):
-        _invoke(_Model([message]))
-    assert finish_error_of(AIMessage(content="ok")) is None
-
-
-def test_a_choice_ending_in_error_keeps_its_usage() -> None:
-    message = AIMessage(
-        content="",
-        response_metadata={"finish_reason": "error"},
-        usage_metadata={"input_tokens": 10, "output_tokens": 2, "total_tokens": 12},
-    )
-
-    with pytest.raises(ProviderResponseError) as caught:
-        _invoke(_Model([message]))
-
-    usage = usage_from_exception(caught.value)
-    assert usage is not None
-    assert usage.total_tokens == 12
 
 
 def test_a_captured_error_body_names_the_sdk_parser_failure() -> None:

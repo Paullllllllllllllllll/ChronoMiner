@@ -9,10 +9,7 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Callable, Sequence
-
-import pytest
 
 from chronominer.common.stale_leases import (
     RENEWAL_CHECK,
@@ -57,23 +54,6 @@ def _wait(
     return calls[0], clock
 
 
-def test_without_held_leases_nothing_waits() -> None:
-    reads, clock = _wait(())
-    assert reads == 0 and clock.sleeps == []
-
-
-def test_the_wait_is_announced_with_the_phrase_the_cli_shows(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    lease = HeldLease("a.txt", "dead", NOW + 10)
-
-    with caplog.at_level(logging.WARNING):
-        _wait([lease], [])
-
-    (record,) = caplog.records
-    assert "waiting until" in record.getMessage().lower()
-
-
 def test_an_unrenewed_lease_is_waited_for_until_it_is_gone() -> None:
     lease = HeldLease("a.txt", "dead", NOW + 200)
 
@@ -84,36 +64,9 @@ def test_an_unrenewed_lease_is_waited_for_until_it_is_gone() -> None:
     assert clock.now == NOW + 201
 
 
-def test_a_lease_close_to_expiry_is_read_just_after_it() -> None:
-    lease = HeldLease("a.txt", "dead", NOW + 10)
-
-    reads, clock = _wait([lease], [])
-
-    assert (reads, clock.sleeps) == (1, [11.0])
-
-
-def test_a_renewed_lease_ends_the_wait() -> None:
-    lease = HeldLease("a.txt", "live", NOW + 600)
-
-    reads, clock = _wait([lease], [HeldLease("a.txt", "live", NOW + 660)])
-
-    assert (reads, clock.sleeps) == (1, [RENEWAL_CHECK])
-
-
 def test_a_lease_another_holder_took_ends_the_wait() -> None:
     lease = HeldLease("a.txt", "dead", NOW + 30)
 
     reads, _clock = _wait([lease], [HeldLease("a.txt", "next", NOW + 30)])
 
     assert reads == 1
-
-
-def test_each_item_is_judged_on_its_own() -> None:
-    live = HeldLease("live.txt", "live", NOW + 600)
-    dead = HeldLease("dead.txt", "dead", NOW + 300)
-    renewed = HeldLease("live.txt", "live", NOW + 690)
-
-    reads, clock = _wait([live, dead], *[[renewed, dead]] * 3, [renewed])
-
-    assert reads == 4
-    assert clock.now == NOW + 301

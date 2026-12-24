@@ -297,27 +297,6 @@ class OpenAIBatchBackend(BatchBackend):
             "body": body,
         }
 
-    def _submit_part(self, entries: list[dict[str, Any]], *, label: str) -> BatchHandle:
-        uploaded = self.client.files.create(
-            file=(f"{label}.jsonl", jsonl_bytes(entries)), purpose="batch"
-        )
-        try:
-            batch = self.client.batches.create(
-                input_file_id=uploaded.id,
-                endpoint=ENDPOINT,
-                completion_window="24h",
-                metadata={"description": label},
-            )
-        except Exception:
-            self._delete_files(uploaded.id)
-            raise
-        return BatchHandle(
-            provider=self.provider_name,
-            batch_id=str(batch.id),
-            custom_ids=[str(entry["custom_id"]) for entry in entries],
-            metadata={"input_file_id": uploaded.id, "request_count": len(entries)},
-        )
-
     def _upload_part(
         self, part: BatchPart, *, submission_id: str, label: str
     ) -> PartUpload:

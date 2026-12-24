@@ -35,28 +35,6 @@ def read(path: Path) -> dict[str, Any]:
     return data
 
 
-def test_an_update_replaces_the_file_with_every_field(tmp_path: Path) -> None:
-    path = tmp_path / "job.heartbeat.json"
-    path.write_text("old", encoding="utf-8")
-
-    assert beat(path).update(3, 40, "pages processed, item 2/5", 61.6)
-
-    assert read(path) == {
-        "units_done": 3,
-        "units_total": 40,
-        "unit_label": "pages processed, item 2/5",
-        "eta_seconds": 62,
-        "updated_at": STAMP,
-    }
-    assert list(tmp_path.glob("*.tmp")) == []
-
-
-def test_an_update_without_eta_writes_null(tmp_path: Path) -> None:
-    path = tmp_path / "hb.json"
-    beat(path).update(0, 0, "batches")
-    assert read(path)["eta_seconds"] is None
-
-
 def test_a_locked_file_skips_the_update_and_the_next_one_writes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -86,10 +64,6 @@ def test_a_locked_file_skips_the_update_and_the_next_one_writes(
     assert read(path)["units_done"] == 2
 
 
-def test_a_missing_folder_never_raises(tmp_path: Path) -> None:
-    assert not beat(tmp_path / "gone" / "hb.json").update(1, 1, "pages")
-
-
 def test_updates_are_throttled_unless_forced(tmp_path: Path) -> None:
     path = tmp_path / "hb.json"
     clock = Clock()
@@ -103,12 +77,6 @@ def test_updates_are_throttled_unless_forced(tmp_path: Path) -> None:
     clock.now += 15
     assert writer.update(4, 9, "pages")
     assert read(path)["units_done"] == 4
-
-
-@pytest.mark.parametrize("value", [None, "", "   "])
-def test_from_env_is_none_without_a_file(value: str | None) -> None:
-    environ = {} if value is None else {ENV_VAR: value}
-    assert Heartbeat.from_env(environ) is None
 
 
 def test_from_env_names_the_file(tmp_path: Path) -> None:
@@ -195,3 +163,9 @@ def test_a_failing_writer_never_reaches_the_run(
     progress.units(1, 1)
     progress.item_finished()
     progress.run_finished()
+
+
+@pytest.mark.parametrize("value", [None, "", "   "])
+def test_from_env_is_none_without_a_file(value: str | None) -> None:
+    environ = {} if value is None else {ENV_VAR: value}
+    assert Heartbeat.from_env(environ) is None

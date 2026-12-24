@@ -6,19 +6,17 @@ from pathlib import Path
 
 import pytest
 
-from chronominer.common.options import Kind, OptionError, OptionTable
+from chronominer.common.options import OptionError, OptionTable
 from chronominer.common.standard_options import (
     MODEL_FIELDS,
     SAMPLER_PROVIDERS,
     UNSET_PENALTY_HELP,
     UNSET_SAMPLERS,
     batch_cancel_options,
-    batch_option,
     bounded_float,
     classifier_options,
     decision_options,
     dpi_value,
-    image_options,
     jpeg_quality,
     model_options,
     nonempty_text,
@@ -154,15 +152,7 @@ def test_response_format_help_follows_the_choices() -> None:
     assert three.help.endswith("json (prompted, validated) or text (plain)")
 
 
-def test_batch_is_a_settable_switch_or_a_flag() -> None:
-    switch = batch_option("submit")
-    flag = batch_option("submit", switch=False)
-    assert (switch.kind, switch.settable) == (Kind.SWITCH, True)
-    assert (flag.kind, flag.settable) == (Kind.FLAG, False)
-
-
 def test_block_rows_build_valid_tables() -> None:
-    OptionTable(image_options())
     cancel = OptionTable(batch_cancel_options(settings_target="settings"))
     assert cancel["settings"].target == "settings"
     render = OptionTable(

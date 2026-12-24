@@ -16,6 +16,7 @@ import pytest
 
 from chronominer.common.sqlite import read
 from chronominer.common.store import (
+    OPEN_SUBMISSIONS,
     LeaseLostError,
     PlannedUnit,
     ResponseRow,
@@ -90,7 +91,9 @@ def test_the_submission_is_committed_before_the_upload(tmp_path: Path) -> None:
             state = store.resume_state("doc")
             assert state is not None
             assert state.ready == ()
-            assert _ids(store.open_submissions()) == [submission.submission_id]
+            assert _ids(store.submissions(OPEN_SUBMISSIONS)) == [
+                submission.submission_id
+            ]
 
     asyncio.run(main())
 
@@ -155,7 +158,7 @@ def test_an_ambiguous_create_leaves_the_submission_unresolved(tmp_path: Path) ->
                     upload=upload,
                     create=rejected,
                 )
-            unresolved = store.unresolved_submissions()
+            unresolved = store.submissions(("unresolved",))
             assert len(unresolved) == 1
             assert "response lost" in str(unresolved[0].error)
             assert unresolved[0].upload_ref is None
@@ -170,7 +173,7 @@ def test_an_ambiguous_create_leaves_the_submission_unresolved(tmp_path: Path) ->
                 unresolved[0].submission_id, "msgbatch_1"
             )
             assert adopted.status == "submitted"
-            assert store.unresolved_submissions() == []
+            assert store.submissions(("unresolved",)) == []
 
     asyncio.run(main())
 
@@ -219,7 +222,6 @@ def test_a_stale_submission_is_marked_unresolved_and_abandon_frees_its_units(
             opened = await crashed.open_submission(
                 provider="openai", model="model-a", units=units[:2]
             )
-            assert _ids(later.stale_submissions()) == [opened.submission_id]
             assert await later.mark_stale_submissions() == []
 
             clock.advance(11 * MINUTE)
@@ -228,7 +230,6 @@ def test_a_stale_submission_is_marked_unresolved_and_abandon_frees_its_units(
             stale = later.submission(opened.submission_id)
             assert stale.status == "unresolved"
             assert "without a provider batch id" in str(stale.error)
-            assert later.stale_submissions() == []
             assert later.blocked_units(units[0].doc_id) == units[:2]
             state = later.resume_state("doc")
             assert state is not None
@@ -241,7 +242,7 @@ def test_a_stale_submission_is_marked_unresolved_and_abandon_frees_its_units(
             abandoned = await later.abandon_submission(opened.submission_id)
             assert abandoned.status == "abandoned"
             assert later.blocked_units(units[0].doc_id) == []
-            assert later.unresolved_submissions() == []
+            assert later.submissions(("unresolved",)) == []
             assert {unit.status for unit in later.units(units[0].doc_id)} == {"pending"}
             with pytest.raises(SubmissionStateError):
                 await later.abandon_submission(opened.submission_id)
@@ -273,7 +274,7 @@ def test_abandon_frees_the_units_of_a_submitted_submission(tmp_path: Path) -> No
     asyncio.run(main())
 
 
-def test_the_open_unresolved_and_stale_queries_list_exactly_their_rows(
+def test_the_status_query_lists_exactly_its_rows(
     tmp_path: Path,
 ) -> None:
     db = tmp_path / "tool.sqlite"
@@ -304,9 +305,8 @@ def test_the_open_unresolved_and_stale_queries_list_exactly_their_rows(
             done = await store.mark_finalized(finalized, provider_status="completed")
             assert done.finalized_at is not None
 
-            assert _ids(store.open_submissions()) == [submitted, submitting]
-            assert _ids(store.unresolved_submissions()) == [unresolved]
-            assert _ids(store.stale_submissions()) == [submitting]
+            assert _ids(store.submissions(OPEN_SUBMISSIONS)) == [submitted, submitting]
+            assert _ids(store.submissions(("unresolved",))) == [unresolved]
             assert _ids(store.submissions(("finalized",))) == [finalized]
             assert store.submission(submitted).provider_status == "validating"
             assert store.blocked_units(units[0].doc_id) == [

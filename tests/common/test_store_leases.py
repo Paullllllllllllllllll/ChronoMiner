@@ -297,6 +297,11 @@ def test_the_heartbeat_skips_a_lease_whose_release_is_in_flight(
     assert [row["lease_run_id"] for row in read_rows(db, "documents")] == [None]
 
 
+# =============================================================================
+# Subprocess race
+# =============================================================================
+
+
 @contextlib.contextmanager
 def _child(*args: str) -> Iterator[subprocess.Popen[str]]:
     process = subprocess.Popen(

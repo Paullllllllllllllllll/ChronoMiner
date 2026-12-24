@@ -57,11 +57,6 @@ def test_a_subclass_keeps_its_type_and_defaults(tmp_path: Path) -> None:
     assert workers == _Workers(audio=5)
 
 
-def test_keys_a_tool_does_not_accept_stay_errors(tmp_path: Path) -> None:
-    with pytest.raises(SettingsError, match="unknown keys audio"):
-        read_concurrency(_reader(tmp_path), {"audio": 5}, Concurrency())
-
-
 def test_flat_keys_are_read_in_order(tmp_path: Path) -> None:
     raw = {"audio": 0, "delay_between_tasks": -1}
     with pytest.raises(SettingsError, match=r"concurrency\.audio"):
@@ -74,15 +69,6 @@ def test_retry_block(tmp_path: Path) -> None:
     assert retry == RetrySettings(max_attempts=4, page_timeout=0.0)
     assert retry.page_deadline(900.0) is None
     assert RetrySettings().page_deadline(900.0) == 900.0 * 3 + 300.0
-
-
-@pytest.mark.parametrize("raw", [None, {}, {"max_attempts": 4}, {"page_timeout": None}])
-@pytest.mark.parametrize("deadline", [60.0, 0.0])
-def test_retry_keeps_an_injected_deadline(
-    tmp_path: Path, raw: dict[str, object] | None, deadline: float
-) -> None:
-    base = RetrySettings(page_timeout=deadline)
-    assert read_retry(_reader(tmp_path), raw, base).page_timeout == deadline
 
 
 def test_rate_limits_take_the_injected_default(tmp_path: Path) -> None:

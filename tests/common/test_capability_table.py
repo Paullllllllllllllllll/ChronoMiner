@@ -22,12 +22,10 @@ from chronominer.common.capabilities import (
 )
 from chronominer.common.capability_facts import AddRule, DropRule, Rematch
 from chronominer.common.capability_table import (
-    AUDIO_FAMILIES,
     BASE_FAMILIES,
     FAMILIES,
     ORIGINAL_MAX_SIDE,
     PROVIDERS,
-    SPEECH_TO_TEXT_FAMILIES,
     TABLE,
     TableExtension,
     apply_facts,
@@ -598,19 +596,6 @@ def test_every_family_level_is_a_known_effort() -> None:
         assert set(rule.fields.get("reasoning_efforts", ())) <= known, rule.family
 
 
-def test_audio_families_exist() -> None:
-    families = {rule.family for rule in FAMILIES}
-
-    assert families >= AUDIO_FAMILIES >= SPEECH_TO_TEXT_FAMILIES
-    assert "gemini-3-pro-image" not in AUDIO_FAMILIES
-    assert "gemini-3.1-flash-image" not in AUDIO_FAMILIES
-
-
-def test_the_table_carries_no_tool_extras() -> None:
-    assert resolve_capabilities("whisper-1", TABLE).extras == {}
-    assert resolve_capabilities("gemini-3.6-flash", TABLE).extras == {}
-
-
 def test_an_extension_adds_family_extras_and_rules_first() -> None:
     table = build_table(
         TableExtension(
@@ -632,7 +617,3 @@ def test_an_extension_adds_family_extras_and_rules_first() -> None:
 def test_an_extension_naming_an_unknown_family_fails() -> None:
     with pytest.raises(ValueError, match="no-such-family"):
         build_table(TableExtension(family_extras={"no-such-family": {"x": 1}}))
-
-
-def test_no_extension_returns_the_shared_table() -> None:
-    assert build_table() is TABLE

@@ -1,4 +1,4 @@
-"""The public leased write and renderers that return bytes."""
+"""The public leased write, error-text bounds and renderers that return bytes."""
 
 from __future__ import annotations
 
@@ -12,13 +12,17 @@ import pytest
 
 from chronominer.common.sqlite import read_rows
 from chronominer.common.store import (
+    ERROR_TEXT_LIMIT,
     Component,
     Lease,
     LeaseLostError,
     PlannedUnit,
     RenderTarget,
+    ResponseRow,
     Store,
+    UnitKey,
     UnitResult,
+    bounded_error,
 )
 from tests.common.store_child import FakeClock
 
@@ -141,6 +145,53 @@ def test_a_unit_and_its_extra_row_commit_or_roll_back_together(
     asyncio.run(main())
     assert [row["text"] for row in read_rows(db, "extra")] == ["row"]
     assert [row["content"] for row in read_rows(db, "units")] == ["kept"]
+
+
+def test_error_text_is_cut_and_the_raw_body_kept(tmp_path: Path) -> None:
+    db = tmp_path / "tool.sqlite"
+    page = "<html>" + "x" * 250_000 + "</html>"
+
+    async def main() -> None:
+        async with Store(db, "tool") as store:
+            await store.begin_run("run")
+            lease = await _lease(store)
+            unit = UnitKey(lease.doc_id, "page", 0)
+            response_id = await store.append_response(
+                ResponseRow(
+                    "p",
+                    "m",
+                    unit,
+                    raw=page,
+                    raw_kind="http",
+                    error=page,
+                    http_status=403,
+                )
+            )
+            await store.write_unit(
+                lease,
+                UnitResult(
+                    "page",
+                    0,
+                    "failed",
+                    "m",
+                    "p",
+                    error=page,
+                    response_id=response_id,
+                ),
+            )
+            await store.write_unit(
+                lease, UnitResult("page", 1, "failed", "m", "p", error="short")
+            )
+
+    asyncio.run(main())
+
+    cut = bounded_error(page)
+    assert cut is not None
+    assert cut.startswith(page[:ERROR_TEXT_LIMIT])
+    assert cut.endswith(f" [... {len(page) - ERROR_TEXT_LIMIT:,} more characters]")
+    (response,) = read_rows(db, "responses")
+    assert (response["error"], response["raw"]) == (cut, page)
+    assert [row["error"] for row in read_rows(db, "units")] == [cut, "short"]
 
 
 def test_a_bytes_rendering_is_written_as_it_is(tmp_path: Path) -> None:

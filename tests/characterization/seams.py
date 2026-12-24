@@ -63,21 +63,6 @@ def tool_modules() -> list[ModuleType]:
     ]
 
 
-def tool_definition(name: str) -> tuple[str, str]:
-    """Return ``(module, name)`` of the one tool module that defines *name*.
-
-    Raises ``LookupError`` when no tool module or more than one defines it.
-    """
-    found = sorted(
-        module.__name__
-        for module in tool_modules()
-        if getattr(vars(module).get(name), "__module__", None) == module.__name__
-    )
-    if len(found) != 1:
-        raise LookupError(f"{name!r} is defined in {len(found)} tool modules: {found}")
-    return found[0], name
-
-
 def replace(
     monkeypatch: pytest.MonkeyPatch, module_name: str, name: str, stand_in: object
 ) -> object:
@@ -100,19 +85,9 @@ def replace(
     return target
 
 
-def replace_tool_function(
-    monkeypatch: pytest.MonkeyPatch, name: str, stand_in: object
-) -> object:
-    """Replace the tool function *name* wherever the tool binds it."""
-    module_name, _ = tool_definition(name)
-    return replace(monkeypatch, module_name, name, stand_in)
-
-
 __all__ = [
     "TOOL_PACKAGES",
     "load_tool_modules",
     "replace",
-    "replace_tool_function",
-    "tool_definition",
     "tool_modules",
 ]

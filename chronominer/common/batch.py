@@ -52,7 +52,6 @@ __all__ = [
     "BatchResultItem",
     "BatchStatus",
     "BatchStatusInfo",
-    "BatchSubmitError",
     "BatchSummary",
     "BodyBuilder",
     "EventHooks",
@@ -121,14 +120,6 @@ class BatchNotReadyError(BatchError):
     """Results were requested for a batch that has not finished."""
 
 
-class BatchSubmitError(BatchError):
-    """A part failed to submit; ``handles`` lists the parts submitted before it."""
-
-    def __init__(self, message: str, handles: Sequence[BatchHandle]) -> None:
-        super().__init__(message)
-        self.handles = list(handles)
-
-
 @dataclass(frozen=True)
 class PartUpload:
     """Where a part's requests went before its create call.
@@ -174,7 +165,6 @@ class BatchRequest:
     image_base64: str | None = None
     mime_type: str | None = None
     image_detail: str | None = None
-    order_index: int = 0
     metadata: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -213,27 +203,6 @@ class BatchHandle:
     batch_id: str
     custom_ids: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
-
-    def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serializable form."""
-        return {
-            "provider": self.provider,
-            "batch_id": self.batch_id,
-            "custom_ids": list(self.custom_ids),
-            "metadata": dict(self.metadata),
-        }
-
-    @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> BatchHandle:
-        """Rebuild a handle from :meth:`to_dict` output."""
-        custom_ids = data.get("custom_ids") or []
-        metadata = data.get("metadata") or {}
-        return cls(
-            provider=str(data.get("provider") or ""),
-            batch_id=str(data.get("batch_id") or ""),
-            custom_ids=[str(cid) for cid in custom_ids],
-            metadata=dict(metadata) if isinstance(metadata, Mapping) else {},
-        )
 
 
 @dataclass
@@ -638,42 +607,6 @@ class BatchBackend(ABC):
                 bodies[request.custom_id] = body
         return bodies
 
-    def submit(
-        self,
-        requests: Sequence[BatchRequest],
-        build_body: BodyBuilder,
-        *,
-        label: str = "batch",
-        on_submitted: Callable[[BatchHandle], None] | None = None,
-    ) -> list[BatchHandle]:
-        """Submit ``requests`` as one or more batches; return one handle per batch.
-
-        ``build_body`` turns each request into the provider-native body.
-        ``on_submitted`` runs after each part, so the caller can persist the
-        handle before the next upload. A failing part raises
-        :class:`BatchSubmitError` carrying the handles submitted before it.
-        """
-        handles: list[BatchHandle] = []
-        for part in self.plan_parts(requests, build_body):
-            try:
-                handle = self._submit_part(part.entries, label=label)
-            except Exception as exc:
-                raise BatchSubmitError(
-                    f"{self.provider_name} batch part {part.index} of {part.total} "
-                    f"failed to submit: {exc}",
-                    handles,
-                ) from exc
-            logger.info(
-                "Submitted %s batch %s (%d requests)",
-                self.provider_name,
-                handle.batch_id,
-                len(part.entries),
-            )
-            handles.append(handle)
-            if on_submitted is not None:
-                on_submitted(handle)
-        return handles
-
     def upload_part(
         self,
         part: BatchPart,
@@ -720,20 +653,6 @@ class BatchBackend(ABC):
             len(part.entries),
         )
         return handle
-
-    def submit_part(
-        self,
-        part: BatchPart,
-        *,
-        submission_id: str,
-        label: str = "batch",
-        on_uploaded: Callable[[PartUpload], None] | None = None,
-    ) -> BatchHandle:
-        """Upload *part*, report the upload, then create its batch."""
-        upload = self.upload_part(
-            part, submission_id=submission_id, label=label, on_uploaded=on_uploaded
-        )
-        return self.create_part(part, upload, submission_id=submission_id, label=label)
 
     def delete_upload(self, upload: PartUpload) -> None:
         """Delete the provider file of *upload*; a provider error propagates."""
@@ -820,6 +739,7 @@ class BatchBackend(ABC):
         """Upload one part; the default sends its requests inline."""
         return PartUpload(self.provider_name)
 
+    @abstractmethod
     def _create_part(
         self,
         part: BatchPart,
@@ -828,13 +748,7 @@ class BatchBackend(ABC):
         submission_id: str,
         label: str,
     ) -> BatchHandle:
-        """Create one part's batch; the default submits the part's entries."""
-        return self._guarded_create(
-            part,
-            upload,
-            submission_id,
-            lambda: self._submit_part(part.entries, label=label),
-        )
+        """Create the batch of one part; a failure raises a create error."""
 
     def _delete_upload(self, file_id: str) -> None:
         """Delete one provider file."""
@@ -919,13 +833,6 @@ class BatchBackend(ABC):
         """
         return None
 
-    def diagnose_failure(self, handle: BatchHandle) -> str:
-        """Return a readable reason for a batch that did not complete."""
-        info = self.status(handle)
-        if info.error_message:
-            return info.error_message
-        return f"Batch {handle.batch_id} has status {info.status.value}"
-
     @abstractmethod
     def status(self, handle: BatchHandle) -> BatchStatusInfo:
         """Return the batch status; a failed lookup raises the provider error.
@@ -940,10 +847,6 @@ class BatchBackend(ABC):
     @abstractmethod
     def _wrap(self, request: BatchRequest, body: dict[str, Any]) -> dict[str, Any]:
         """Return the provider envelope of one request body."""
-
-    @abstractmethod
-    def _submit_part(self, entries: list[dict[str, Any]], *, label: str) -> BatchHandle:
-        """Submit one part and return its handle."""
 
     @abstractmethod
     def _fetch_results(

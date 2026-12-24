@@ -39,7 +39,7 @@ SPILL_BYTES = 4096
 
 
 def _say(word: str) -> None:
-    print(word, flush=True)  # noqa: T201 - the parent reads stdout
+    print(word, flush=True)
 
 
 async def race(db: Path, label: str, count: int) -> None:

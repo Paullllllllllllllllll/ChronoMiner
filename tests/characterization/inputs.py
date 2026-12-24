@@ -147,11 +147,6 @@ def decode_marker(image: Image.Image) -> int | None:
     return min(range(len(PALETTE)), key=lambda idx: abs(PALETTE[idx] - median))
 
 
-def page_text(index: int) -> str:
-    """Return the text layer of born-digital page *index* (0-based)."""
-    return f"Born-digital page {index + 1}: grain prices in year {1601 + index}."
-
-
 def _page_image(index: int, size: tuple[int, int], mode: str = "RGB") -> Image.Image:
     level = marker_gray(index)
     color: int | tuple[int, ...] = level if mode == "L" else (level, level, level)
@@ -163,33 +158,6 @@ def _save_pdf(doc: pymupdf.Document, path: Path) -> Path:
     doc.set_metadata({})
     doc.save(str(path), garbage=4, deflate=True, no_new_id=True)
     return path
-
-
-def make_born_digital_pdf(
-    path: Path,
-    pages: int = 3,
-    *,
-    page_size: tuple[float, float] = (300.0, 400.0),
-    texts: Sequence[str] | None = None,
-) -> Path:
-    """Write a searchable PDF: a marker fill and one line of text per page.
-
-    The fill is vector-drawn, so native DPI resolution treats each page as a
-    page without a scan. Page *i* carries ``texts[i]`` (``page_text(i)`` by
-    default) as its text layer.
-    """
-    doc = pymupdf.open()
-    try:
-        width, height = page_size
-        for index in range(pages):
-            page = doc.new_page(width=width, height=height)
-            shade = marker_gray(index) / 255
-            page.draw_rect(page.rect, color=None, fill=(shade, shade, shade))
-            text = texts[index] if texts is not None else page_text(index)
-            page.insert_text((20, 40), text, fontsize=9, color=(1, 1, 1))
-        return _save_pdf(doc, path)
-    finally:
-        doc.close()
 
 
 def make_scanned_pdf(
@@ -255,23 +223,6 @@ def make_image_folder(
         _save_image(
             _page_image(index, size), folder / f"{stem}_{index + 1:03d}{extension}"
         )
-    return folder
-
-
-def make_named_images(
-    folder: Path,
-    names: Sequence[str],
-    *,
-    size: tuple[int, int] = (400, 600),
-) -> Path:
-    """Write one marked image per name; ``names[i]`` carries page marker *i*.
-
-    The format follows each name's extension, so a caller fixes both the file
-    names (for example unpadded numbers) and the page each file holds.
-    """
-    folder.mkdir(parents=True, exist_ok=True)
-    for index, name in enumerate(names):
-        _save_image(_page_image(index, size), folder / name)
     return folder
 
 

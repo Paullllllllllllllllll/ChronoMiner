@@ -269,7 +269,7 @@ def test_units_held_by_an_unresolved_batch_refuse_the_drop(tmp_path: Path) -> No
                     upload=_upload,
                     create=_unconfirmed,
                 )
-            (submission,) = store.unresolved_submissions()
+            (submission,) = store.submissions(("unresolved",))
             await store.release(lease)
             return (
                 await store.drop([lease.doc_id, 999]),

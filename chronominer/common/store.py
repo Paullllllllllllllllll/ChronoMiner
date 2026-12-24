@@ -135,6 +135,8 @@ T = TypeVar("T")
 CORE: Final = "core"
 LEASE_TTL: Final = 600.0
 HEARTBEAT_INTERVAL: Final = 60.0
+HEARTBEAT_TASK = "lease-heartbeat"
+"""Name of the task that renews a lease."""
 ERROR_TEXT_LIMIT: Final = 2000
 """Characters of error text a unit or response row keeps."""
 
@@ -1622,27 +1624,6 @@ class Store:
 
         return await self._write(write)
 
-    async def rename_document(
-        self, old: str, new: str, *, input_path: Path | str | None = None
-    ) -> int:
-        """Rename document *old* to *new* in one update; return its id."""
-        path = None if input_path is None else str(input_path)
-        now = _iso(self.clock())
-
-        def write(connection: sqlite3.Connection) -> int:
-            cursor = connection.execute(
-                "UPDATE documents SET name = ?, "
-                "input_path = COALESCE(?, input_path), updated_at = ? "
-                "WHERE name = ? RETURNING doc_id",
-                (new, path, now, old),
-            )
-            row = cursor.fetchone()
-            if row is None:
-                raise KeyError(f"No document named {old!r} in {self.path}")
-            return int(row[0])
-
-        return await self._write(write)
-
     async def set_image_settings(
         self, lease: Lease, record: Mapping[str, Any] | None
     ) -> None:
@@ -1904,27 +1885,6 @@ class Store:
                 _outputs_stale(connection, lease.doc_id)
             _touch(connection, lease.doc_id, run_id, now)
             return int(deleted.rowcount)
-
-        return await self._leased(lease, write)
-
-    async def set_units_stale(
-        self, lease: Lease, kind: str, idxs: Sequence[int], *, stale: bool = True
-    ) -> int:
-        """Flag units whose inputs changed; returns the number of units flagged.
-
-        The document's rendered files are marked stale when a unit matched.
-        """
-        values = (int(stale), lease.doc_id, kind, json.dumps(list(idxs)))
-
-        def write(connection: sqlite3.Connection) -> int:
-            count = connection.execute(
-                "UPDATE units SET stale = ? WHERE doc_id = ? AND kind = ? "
-                "AND idx IN (SELECT value FROM json_each(?))",
-                values,
-            ).rowcount
-            if count:
-                _outputs_stale(connection, lease.doc_id)
-            return int(count)
 
         return await self._leased(lease, write)
 
@@ -2524,22 +2484,6 @@ class Store:
         rows = self._read(lambda connection: _dicts(connection, sql, params))
         return [Submission(**_pick(row, Submission)) for row in rows]
 
-    def open_submissions(self) -> list[Submission]:
-        """Return the submissions still submitting or submitted."""
-        return self.submissions(OPEN_SUBMISSIONS)
-
-    def unresolved_submissions(self) -> list[Submission]:
-        """Return the submissions whose batch create has no confirmed outcome."""
-        return self.submissions(("unresolved",))
-
-    def stale_submissions(self) -> list[Submission]:
-        """Return the submissions still submitting without a provider batch id."""
-        return [
-            submission
-            for submission in self.submissions(("submitting",))
-            if submission.batch_id is None
-        ]
-
     def submission_requests(self, submission_id: str) -> dict[str, UnitKey]:
         """Return the units of a submission by custom id."""
         rows = self._read(
@@ -3068,7 +3012,7 @@ class LeaseKeeper:
     def start(self) -> None:
         """Start the renewal task on the running loop."""
         if self._task is None:
-            self._task = asyncio.create_task(self._run(), name="lease-heartbeat")
+            self._task = asyncio.create_task(self._run(), name=HEARTBEAT_TASK)
 
     async def stop(self) -> None:
         """Stop the renewal task and wait for it to end."""

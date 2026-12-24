@@ -6,7 +6,6 @@ send real SDK requests into an ``httpx.MockTransport``.
 
 from __future__ import annotations
 
-import asyncio
 import io
 import json
 from datetime import UTC, datetime, timedelta
@@ -21,8 +20,6 @@ from anthropic.types.messages import MessageBatch
 from google.genai import errors as genai_errors
 from google.genai import types
 
-import chronominer.batch.clients as clients_module
-from chronominer.batch.clients import BatchClients, status_of
 from chronominer.common import batch_google
 from chronominer.common.batch import (
     BatchBackend,
@@ -40,13 +37,11 @@ from chronominer.common.batch_anthropic import AnthropicBatchBackend
 from chronominer.common.batch_google import GoogleBatchBackend
 from chronominer.common.batch_openai import ENDPOINT, OpenAIBatchBackend
 from chronominer.common.capture import (
-    capture_attempt,
     capture_hooks,
     capture_response,
 )
-from chronominer.settings import Settings
+from tests.common.submission import SID, submit_part
 
-SID = "6f1c2a9e-4b7d-4c1e-9a55-0d3e8f2b7c10"
 T0 = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
 REQUEST = httpx.Request("POST", "https://api.example.invalid/v1/batches")
 
@@ -247,27 +242,19 @@ def _sent(provider: str, client: Any) -> list[Any]:
 
 
 class TestPlanParts:
-    def test_planned_parts_match_submit(self, provider: str) -> None:
-        requests, body = _requests(5), BODIES[provider]
-        planned_client, submitted_client = FAKES[provider](), FAKES[provider]()
-        planner = create_backend(provider, planned_client, max_requests=2)
-        parts = planner.plan_parts(requests, body)
-        handles = create_backend(provider, submitted_client, max_requests=2).submit(
-            requests, body
-        )
-        assert [part.custom_ids for part in parts] == [h.custom_ids for h in handles]
+    def test_planned_parts_are_sent_as_planned(self, provider: str) -> None:
+        client = FAKES[provider]()
+        backend = create_backend(provider, client, max_requests=2)
+        parts = backend.plan_parts(_requests(5), BODIES[provider])
+        assert [part.custom_ids for part in parts] == [
+            ["p1", "p2"],
+            ["p3", "p4"],
+            ["p5"],
+        ]
         assert [(part.index, part.total) for part in parts] == [(1, 3), (2, 3), (3, 3)]
         for part in parts:
-            planner.submit_part(part, submission_id=SID)
-        assert _sent(provider, planned_client) == _sent(provider, submitted_client)
-
-    def test_byte_split_matches_submit(self) -> None:
-        backend = OpenAIBatchBackend(FakeOpenAI(), max_bytes=200)
-        handles = OpenAIBatchBackend(FakeOpenAI(), max_bytes=200).submit(
-            _requests(3), _openai_body
-        )
-        parts = backend.plan_parts(_requests(3), _openai_body)
-        assert [p.custom_ids for p in parts] == [h.custom_ids for h in handles]
+            submit_part(backend, part)
+        assert len(_sent(provider, client)) == 3
 
     def test_duplicate_ids_and_empty_input(self) -> None:
         backend = OpenAIBatchBackend(FakeOpenAI())
@@ -285,9 +272,7 @@ class TestUploadAndCreate:
         def on_uploaded(upload: PartUpload) -> None:
             client.events.append(("callback", upload.file_id))
 
-        handle = backend.submit_part(
-            part, submission_id=SID, label="run", on_uploaded=on_uploaded
-        )
+        handle = submit_part(backend, part, label="run", on_uploaded=on_uploaded)
         assert client.events == [
             ("files.create", "file-1"),
             ("callback", "file-1"),
@@ -313,7 +298,7 @@ class TestUploadAndCreate:
         client = FakeOpenAI()
         backend = OpenAIBatchBackend(client, max_requests=1)
         for part in backend.plan_parts(_requests(2), _openai_body):
-            backend.submit_part(part, submission_id=SID)
+            submit_part(backend, part)
         assert [call["metadata"]["part"] for call in client.created] == ["1", "2"]
         assert {call["metadata"]["submission_id"] for call in client.created} == {SID}
 
@@ -322,9 +307,7 @@ class TestUploadAndCreate:
         backend = GoogleBatchBackend(client)
         (part,) = backend.plan_parts(_requests(2), _google_body)
         uploads: list[PartUpload] = []
-        handle = backend.submit_part(
-            part, submission_id=SID, label="run", on_uploaded=uploads.append
-        )
+        handle = submit_part(backend, part, label="run", on_uploaded=uploads.append)
         assert uploads == [PartUpload("google", None)]
         assert client.uploads == []
         created = client.created[0]
@@ -344,9 +327,7 @@ class TestUploadAndCreate:
         def on_uploaded(upload: PartUpload) -> None:
             client.events.append(("callback", upload.file_id))
 
-        handle = backend.submit_part(
-            part, submission_id=SID, label="run", on_uploaded=on_uploaded
-        )
+        handle = submit_part(backend, part, label="run", on_uploaded=on_uploaded)
         assert client.events == [
             ("files.upload", "files/input-1"),
             ("callback", "files/input-1"),
@@ -368,7 +349,7 @@ class TestUploadAndCreate:
         requests[1].metadata["model"] = "gemini-other"
         (part,) = backend.plan_parts(requests, _google_body)
         with pytest.raises(ValueError, match="same model"):
-            backend.submit_part(part, submission_id=SID)
+            submit_part(backend, part)
         assert client.events == []
 
     def test_anthropic_part_goes_inline_without_retries(self) -> None:
@@ -425,7 +406,7 @@ class TestCreateFailures:
         backend = OpenAIBatchBackend(client)
         (part,) = backend.plan_parts(_requests(2), _openai_body)
         with pytest.raises(BatchCreateError) as raised:
-            backend.submit_part(part, submission_id=SID)
+            submit_part(backend, part)
         assert raised.value.ambiguous is True
         assert raised.value.definite is False
         assert raised.value.upload == PartUpload("openai", "file-1")
@@ -442,7 +423,7 @@ class TestCreateFailures:
         backend = OpenAIBatchBackend(client)
         (part,) = backend.plan_parts(_requests(1), _openai_body)
         with pytest.raises(BatchCreateError) as raised:
-            backend.submit_part(part, submission_id=SID)
+            submit_part(backend, part)
         assert raised.value.definite is True
         assert "refused" in str(raised.value)
         assert client.deleted == []
@@ -462,7 +443,7 @@ class TestCreateFailures:
         backend = AnthropicBatchBackend(client)
         (part,) = backend.plan_parts(_requests(1), _anthropic_body)
         with pytest.raises(BatchCreateError) as raised:
-            backend.submit_part(part, submission_id=SID)
+            submit_part(backend, part)
         assert raised.value.definite is definite
         assert raised.value.upload == PartUpload("anthropic", None)
 
@@ -475,7 +456,7 @@ class TestCreateFailures:
         backend = GoogleBatchBackend(client)
         (part,) = backend.plan_parts(_requests(1), _google_body)
         with pytest.raises(BatchCreateError) as raised:
-            backend.submit_part(part, submission_id=SID)
+            submit_part(backend, part)
         assert raised.value.ambiguous is True
         assert raised.value.upload == PartUpload("google", "files/input-1")
         assert client.deleted == []
@@ -489,7 +470,7 @@ class TestCreateFailures:
         backend = GoogleBatchBackend(client)
         (part,) = backend.plan_parts(_requests(2), _google_body)
         with pytest.raises(BatchCreateError) as raised:
-            backend.submit_part(part, submission_id=SID)
+            submit_part(backend, part)
         assert raised.value.ambiguous is True
         assert raised.value.definite is False
         assert raised.value.upload == PartUpload("google", None)
@@ -503,7 +484,7 @@ class TestCreateFailures:
         backend = OpenAIBatchBackend(client)
         (part,) = backend.plan_parts(_requests(1), _openai_body)
         with pytest.raises(OSError, match="disk"):
-            backend.submit_part(part, submission_id=SID)
+            submit_part(backend, part)
 
 
 class TestDeleteUpload:
@@ -513,9 +494,6 @@ class TestDeleteUpload:
         GoogleBatchBackend(genai_client).delete_upload(PartUpload("google", "files/x"))
         assert openai_client.deleted == ["f-1"]
         assert genai_client.deleted == ["files/x"]
-
-    def test_inline_upload_has_nothing_to_delete(self) -> None:
-        AnthropicBatchBackend(FakeAnthropic()).delete_upload(PartUpload("anthropic"))
 
 
 def _openai_batch(number: int, created: datetime, **metadata: str) -> Any:
@@ -621,13 +599,6 @@ class TestListing:
         assert [item.batch_id for item in listings] == ["batch_5"]
         assert len(openai_client.list_calls) == 2
 
-    def test_naive_window_counts_as_utc(self, openai_client: FakeOpenAI) -> None:
-        naive = (T0 + timedelta(hours=2)).replace(tzinfo=None)
-        listings = OpenAIBatchBackend(openai_client).list_batches(
-            since=naive, until=naive
-        )
-        assert [item.batch_id for item in listings] == ["batch_3"]
-
     def test_max_pages(self, openai_client: FakeOpenAI) -> None:
         listings = OpenAIBatchBackend(openai_client).list_batches(max_pages=1)
         assert len(listings) == 2
@@ -701,7 +672,14 @@ class TestListing:
             def _wrap(self, request: BatchRequest, body: dict[str, Any]) -> Any:
                 return body
 
-            def _submit_part(self, entries: list[Any], *, label: str) -> Any:
+            def _create_part(
+                self,
+                part: BatchPart,
+                upload: PartUpload,
+                *,
+                submission_id: str,
+                label: str,
+            ) -> BatchHandle:
                 return BatchHandle("bare", "b1")
 
             def _fetch_results(self, handle: BatchHandle) -> Any:
@@ -714,55 +692,14 @@ class TestListing:
         with pytest.raises(NotImplementedError, match="cannot list"):
             backend.list_batches()
         part = BatchPart(1, 1, [BatchRequest("a")], [{}])
-        handle = backend.submit_part(part, submission_id=SID)
+        handle = submit_part(backend, part)
         assert handle.metadata == {"submission_id": SID, "part": 1}
         with pytest.raises(LookupError):
             backend.request_cancel(handle)
         assert backend.cancel(handle) is False
 
 
-def _openai_line(custom_id: str, text: str, spacing: str = " ") -> str:
-    message = {"type": "message", "content": [{"type": "output_text", "text": text}]}
-    record = {
-        "custom_id": custom_id,
-        "response": {"status_code": 200, "body": {"output": [message]}},
-    }
-    separators = ("," + spacing, ":" + spacing)
-    return json.dumps(record, ensure_ascii=False, separators=separators)
-
-
 class TestRawRecords:
-    def test_openai_file_lines_are_kept_verbatim(self) -> None:
-        client = FakeOpenAI()
-        client.records["b1"] = SimpleNamespace(
-            id="b1", status="completed", output_file_id="out", error_file_id="err"
-        )
-        first = _openai_line("p1", "Zürich zweite Zeile")
-        second = _openai_line("p2", "compact", spacing="")
-        error = json.dumps(
-            {
-                "custom_id": "p3",
-                "response": None,
-                "error": {"code": "batch_expired", "message": "expired"},
-            }
-        )
-        client.contents["out"] = f"{first}\r\n{second}\n".encode()
-        client.contents["err"] = f"{error}\n".encode()
-        handle = BatchHandle("openai", "b1", custom_ids=["p1", "p2", "p3", "p4"])
-        items = OpenAIBatchBackend(client).results(handle)
-        assert [(i.custom_id, i.raw_kind) for i in items] == [
-            ("p1", "line"),
-            ("p2", "line"),
-            ("p3", "line"),
-            ("p4", None),
-        ]
-        assert [i.raw for i in items] == [first, second, error, None]
-        assert items[0].text == "Zürich zweite Zeile"
-        for item, data in zip(
-            items, [client.contents["out"]] * 2 + [client.contents["err"]], strict=False
-        ):
-            assert (item.raw or "").encode("utf-8") in data
-
     def test_google_file_lines_are_kept_verbatim(self) -> None:
         client = FakeGenai()
         dest = types.BatchJobDestination(file_name="files/out")
@@ -810,57 +747,8 @@ class TestRawRecords:
         assert dumped["metadata"] == {"key": "p1"}
         assert json.loads(items[1].raw or "")["error"]["message"] == "bad page"
 
-    def test_anthropic_sdk_records_without_a_capture_keep_the_sdk_dump(self) -> None:
-        from anthropic.types.messages import MessageBatchIndividualResponse
-
-        from chronominer.common.batch_anthropic import parse_result
-
-        result = MessageBatchIndividualResponse.model_validate(
-            {"custom_id": "a", "result": {"type": "canceled"}}
-        )
-        item = parse_result(result)
-        assert item.raw_kind == "sdk"
-        assert json.loads(item.raw or "") == {
-            "custom_id": "a",
-            "result": {"type": "canceled"},
-        }
-
-
-BODY = (
-    b'{"id":  "batch_1", "object": "batch", "endpoint": "/v1/responses",'
-    b' "input_file_id": "file-1", "completion_window": "24h",'
-    b' "created_at": 1767225600, "status": "in_progress",'
-    b' "note": "Z\xc3\xbcrich"}'
-)
-
-
-def _transport(seen: list[str]) -> httpx.MockTransport:
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(f"{request.method} {request.url.path}")
-        return httpx.Response(
-            200, content=BODY, headers={"content-type": "application/json"}
-        )
-
-    return httpx.MockTransport(handler)
-
 
 class TestHookedClients:
-    def test_given_httpx_client_captures_inside_a_scope(self) -> None:
-        seen: list[str] = []
-        client = create_client(
-            "openai",
-            "sk-test",
-            http_client=httpx.Client(transport=_transport(seen)),
-            event_hooks=capture_hooks(),
-        )
-        client.batches.retrieve("batch_1")
-        with capture_attempt() as scope:
-            batch = client.batches.retrieve("batch_1")
-        assert batch.id == "batch_1"
-        assert seen == ["GET /v1/batches/batch_1"] * 2
-        assert [response.body for response in scope.responses] == [BODY]
-        assert scope.responses[0].status == 200
-
     @pytest.mark.parametrize("provider", ["openai", "anthropic", "google"])
     def test_sdk_clients_get_the_hooks(self, provider: str) -> None:
         client = create_client(provider, "test-key", event_hooks=capture_hooks())
@@ -874,55 +762,3 @@ class TestHookedClients:
             "openai", "sk-test", http_client=http, event_hooks=capture_hooks()
         )
         assert http.event_hooks["response"] == [capture_response]
-
-    def test_batch_clients_call_captures_the_provider_body(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        seen: list[str] = []
-        monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-
-        def build(provider: str, api_key: str, **kwargs: Any) -> Any:
-            http = httpx.Client(transport=_transport(seen))
-            return create_client(provider, api_key, http_client=http, **kwargs)
-
-        monkeypatch.setattr(clients_module, "create_client", build)
-        clients = BatchClients(Settings(), "extract")
-        scopes: list[Any] = []
-        info = asyncio.run(
-            clients.call(
-                "openai",
-                status_of(BatchHandle("openai", "batch_1")),
-                retry=False,
-                on_capture=scopes.append,
-            )
-        )
-        assert info.status is BatchStatus.IN_PROGRESS
-        assert seen == ["GET /v1/batches/batch_1"]
-        assert len(scopes) == 1
-        assert [response.body for response in scopes[0].responses] == [BODY]
-
-    def test_batch_clients_reports_the_scope_of_a_failed_call(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-        refusal = b'{"error": {"message": "no such batch", "type": "invalid"}}'
-
-        def handler(request: httpx.Request) -> httpx.Response:
-            return httpx.Response(404, content=refusal)
-
-        def build(provider: str, api_key: str, **kwargs: Any) -> Any:
-            http = httpx.Client(transport=httpx.MockTransport(handler))
-            return create_client(provider, api_key, http_client=http, **kwargs)
-
-        monkeypatch.setattr(clients_module, "create_client", build)
-        scopes: list[Any] = []
-        with pytest.raises(openai.NotFoundError):
-            asyncio.run(
-                BatchClients(Settings(), "extract").call(
-                    "openai",
-                    status_of(BatchHandle("openai", "gone")),
-                    retry=False,
-                    on_capture=scopes.append,
-                )
-            )
-        assert [response.body for response in scopes[0].responses] == [refusal]

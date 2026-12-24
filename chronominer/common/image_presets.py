@@ -3,11 +3,9 @@
 One :class:`FamilyPreset` per model family (openai, anthropic, google,
 custom) holds the values the wizard recommends (:class:`Recommended`) and the
 request section built from them: target DPI, payload format, JPEG quality,
-grayscale, the detail, the resize profile and the size limits. The builders
-:func:`openai_preset`, :func:`anthropic_preset`, :func:`google_preset` and
-:func:`custom_preset` carry the values the tools share as defaults; a tool
-passes its own where it differs. :class:`ImagePresets` adds the tool's
-:class:`DetailRules` and resampling filter.
+grayscale, the detail, the resize profile and the size limits.
+:data:`FAMILY_PRESETS` holds the values the tools share; :class:`ImagePresets`
+adds a tool's :class:`DetailRules` and resampling filter.
 
 :func:`section_settings` applies a run's image options to a section, and
 :func:`page_detail` resolves the detail a model's pages are sized and sent
@@ -30,6 +28,7 @@ from .capabilities import Capabilities
 __all__ = [
     "DETAIL_KEYS",
     "FAMILIES",
+    "FAMILY_PRESETS",
     "MAX_IMAGE_BYTES",
     "SECTIONS",
     "DetailCheck",
@@ -39,12 +38,8 @@ __all__ = [
     "ImageValues",
     "ModelType",
     "Recommended",
-    "anthropic_preset",
-    "custom_preset",
     "detect_model_type",
-    "google_preset",
     "native_render_unbounded",
-    "openai_preset",
     "page_detail",
     "section_name",
     "section_settings",
@@ -88,7 +83,6 @@ _OPENAI_NAMES = ("gpt-", "o1", "o3", "o4", "chatgpt")
 """Name prefixes of OpenAI models given without a vendor."""
 
 _NATIVE_FALLBACK_DPI = 300
-_HIGH_TARGET_BOX = (768, 1536)
 _GEMINI_ORIGINAL_RESOLUTION = "ultra_high"
 """The media resolution of Gemini pages sent at their rendered size."""
 
@@ -141,8 +135,12 @@ class FamilyPreset:
     section: Mapping[str, Any]
 
 
-def _common(recommended: Recommended, family: str) -> dict[str, Any]:
-    return {
+def _preset(
+    family: ModelType, dpi: int | str, detail: str, **section: Any
+) -> FamilyPreset:
+    """Return colour JPEG pages at quality 95 with the family's *section* values."""
+    recommended = Recommended(dpi, detail, "jpeg", 95, grayscale=False)
+    values = {
         "target_dpi": recommended.dpi,
         "native_fallback_dpi": _NATIVE_FALLBACK_DPI,
         "payload_format": recommended.format,
@@ -150,89 +148,31 @@ def _common(recommended: Recommended, family: str) -> dict[str, Any]:
         "grayscale_conversion": recommended.grayscale,
         "handle_transparency": True,
         "jpeg_quality": recommended.jpeg_quality,
+        DETAIL_KEYS[SECTIONS[family]][0]: detail,
+        **section,
     }
+    return FamilyPreset(recommended, MappingProxyType(values))
 
 
-def _limits(low_max_side_px: int, high_target_box: tuple[int, int]) -> dict[str, Any]:
-    return {
-        "low_max_side_px": low_max_side_px,
-        "high_target_box": list(high_target_box),
+_LARGE = {"low_max_side_px": 512, "high_target_box": [768, 1536]}
+FAMILY_PRESETS: Mapping[str, FamilyPreset] = MappingProxyType(
+    {
+        "openai": _preset(
+            "openai", "native", "original", resize_profile="high", **_LARGE
+        ),
+        "anthropic": _preset("anthropic", "native", "auto", **_LARGE),
+        "google": _preset("google", 300, "high", resize_profile="high", **_LARGE),
+        "custom": _preset(
+            "custom",
+            150,
+            "high",
+            resize_profile="low",
+            low_max_side_px=768,
+            high_target_box=[512, 1024],
+        ),
     }
-
-
-def openai_preset(
-    *,
-    dpi: int | str = "native",
-    detail: str = "original",
-    image_format: str = "jpeg",
-    jpeg_quality: int = 95,
-    grayscale: bool = False,
-) -> FamilyPreset:
-    """Return the OpenAI preset; the detail is the section's ``llm_detail``."""
-    recommended = Recommended(dpi, detail, image_format, jpeg_quality, grayscale)
-    section = {
-        **_common(recommended, "openai"),
-        "llm_detail": detail,
-        "resize_profile": "high",
-        **_limits(512, _HIGH_TARGET_BOX),
-    }
-    return FamilyPreset(recommended, MappingProxyType(section))
-
-
-def anthropic_preset(
-    *,
-    dpi: int | str = "native",
-    detail: str = "auto",
-    image_format: str = "jpeg",
-    jpeg_quality: int = 95,
-    grayscale: bool = False,
-) -> FamilyPreset:
-    """Return the Anthropic preset; the detail is the section's resize profile."""
-    recommended = Recommended(dpi, detail, image_format, jpeg_quality, grayscale)
-    section = {
-        **_common(recommended, "anthropic"),
-        "resize_profile": detail,
-        **_limits(512, _HIGH_TARGET_BOX),
-    }
-    return FamilyPreset(recommended, MappingProxyType(section))
-
-
-def google_preset(
-    *,
-    dpi: int | str = 300,
-    detail: str = "high",
-    image_format: str = "jpeg",
-    jpeg_quality: int = 95,
-    grayscale: bool = False,
-) -> FamilyPreset:
-    """Return the Google preset; the detail is the section's media resolution."""
-    recommended = Recommended(dpi, detail, image_format, jpeg_quality, grayscale)
-    section = {
-        **_common(recommended, "google"),
-        "media_resolution": detail,
-        "resize_profile": "high",
-        **_limits(512, _HIGH_TARGET_BOX),
-    }
-    return FamilyPreset(recommended, MappingProxyType(section))
-
-
-def custom_preset(
-    *,
-    dpi: int | str = 150,
-    detail: str = "high",
-    image_format: str = "jpeg",
-    jpeg_quality: int = 95,
-    grayscale: bool = False,
-) -> FamilyPreset:
-    """Return the preset of custom endpoints and unknown families."""
-    recommended = Recommended(dpi, detail, image_format, jpeg_quality, grayscale)
-    section = {
-        **_common(recommended, "custom"),
-        "llm_detail": detail,
-        "resize_profile": "low",
-        **_limits(768, (512, 1024)),
-    }
-    return FamilyPreset(recommended, MappingProxyType(section))
+)
+"""The preset of each model family; ``custom`` serves unknown families too."""
 
 
 @dataclass(frozen=True)

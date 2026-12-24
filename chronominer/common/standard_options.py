@@ -407,9 +407,7 @@ def openrouter_provider_options(*, phases: Sequence[str] = ()) -> list[Option]:
     ]
 
 
-def image_options(
-    *, dpi_help: str = "render resolution: native or a DPI value"
-) -> list[Option]:
+def image_options() -> list[Option]:
     """Return the page-image block; unset values take the provider's preset.
 
     The rows fill ``images.dpi``, ``images.detail``, ``images.format``,
@@ -428,7 +426,13 @@ def image_options(
         )
 
     return [
-        image("dpi", dpi_help, "dpi", type=dpi_value, metavar="native|N"),
+        image(
+            "dpi",
+            "render resolution: native or a DPI value",
+            "dpi",
+            type=dpi_value,
+            metavar="native|N",
+        ),
         image(
             "image_detail",
             "image detail sent to the model",
@@ -528,21 +532,19 @@ def concurrency_option(
 def batch_option(
     help: str,
     *,
-    switch: bool = True,
     condition: Condition | None = None,
-    target: str = "run.batch",
 ) -> Option:
-    """Return ``--batch``: a settable switch, or a flag (``switch`` False)."""
+    """Return ``--batch``, a settable switch."""
     return Option(
         "batch",
         "--batch",
         help,
         group="run",
-        kind=Kind.SWITCH if switch else Kind.FLAG,
+        kind=Kind.SWITCH,
         default=False,
         condition=condition,
-        target=target,
-        settable=switch,
+        target="run.batch",
+        settable=True,
     )
 
 

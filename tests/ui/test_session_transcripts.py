@@ -13,7 +13,6 @@ store and batch ids and durations replaced by placeholders.
 from __future__ import annotations
 
 import argparse
-import asyncio
 import dataclasses
 import difflib
 import io
@@ -21,7 +20,6 @@ import os
 import re
 import shlex
 import shutil
-import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -32,8 +30,7 @@ from rich.console import Console
 
 from chronominer import ext, spec
 from chronominer.cli.parser import build_parser
-from chronominer.common.store import HEARTBEAT_INTERVAL
-from chronominer.common.testing import KEEP, ScriptedPrompter, WriteGuard
+from chronominer.common.testing import KEEP, ScriptedPrompter, WriteGuard, skip_waits
 from chronominer.common.wizard import BACK, command_display
 from chronominer.llm import prompts
 from chronominer.settings import Settings, load, resolve
@@ -60,17 +57,6 @@ PUBLIC_SCHEMAS = (
 
 _COMMAND_HEADER = "Equivalent command:"
 _DURATION_RE = re.compile(r"(Run time: |Waiting )\d+(?:\.\d+)?s\b")
-_ASYNC_SLEEP = asyncio.sleep
-
-
-async def _short_sleeps_yield(delay: float, result: Any = None) -> Any:
-    """Stand-in for ``asyncio.sleep`` that only yields for waits and retries.
-
-    The lease heartbeat keeps its real interval, so it does not renew a
-    lease in the middle of the run's release of it.
-    """
-    await _ASYNC_SLEEP(delay if delay >= HEARTBEAT_INTERVAL else 0)
-    return result
 
 
 @dataclasses.dataclass(frozen=True)
@@ -266,8 +252,7 @@ def test_recorded_session(
 ) -> None:
     for name, value in DUMMY_KEYS.items():
         monkeypatch.setenv(name, value)
-    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
-    monkeypatch.setattr(asyncio, "sleep", _short_sleeps_yield)
+    skip_waits(monkeypatch)
     llm = FakeLLM()
     for module_name, name in PROVIDER_CLASSES:
         replace(monkeypatch, module_name, name, llm.constructor(name))

@@ -243,17 +243,15 @@ class RequestRules:
     reasoning_only_service_tier: bool = False
 
 
-def _log_once(log: logging.Logger, key: tuple[str, str, str], message: str) -> None:
+def _log_once(key: tuple[str, str, str], message: str) -> None:
     """Log *message* with the parts of *key*, once per *key* and process."""
     if key in _logged:
         return
     _logged.add(key)
-    log.warning(message, *key)
+    logger.warning(message, *key)
 
 
-def clamp_effort(
-    effort: str, caps: Capabilities, *, log: logging.Logger = logger
-) -> str:
+def clamp_effort(effort: str, caps: Capabilities) -> str:
     """Return the reasoning effort or thinking level sent for *effort*.
 
     A level in ``caps.reasoning_efforts`` stays; another steps up to the next
@@ -271,16 +269,13 @@ def clamp_effort(
         (level for level in ranked if EFFORT_ORDER.index(level) > rank), ranked[-1]
     )
     _log_once(
-        log,
         (caps.model_name, effort, sent),
         "Model %s does not take reasoning effort %r; sending %r",
     )
     return sent
 
 
-def openai_service_tier(
-    tier: str | None, caps: Capabilities, *, log: logging.Logger = logger
-) -> str | None:
+def openai_service_tier(tier: str | None, caps: Capabilities) -> str | None:
     """Return the service tier an OpenAI request carries, or None to send none.
 
     ``flex`` goes only to the models OpenAI lists for Flex processing
@@ -291,7 +286,6 @@ def openai_service_tier(
         return None
     if tier == "flex" and not caps.supports_flex_tier:
         _log_once(
-            log,
             (caps.model_name, tier, "no service tier"),
             "Model %s does not take service tier %r; sending %s",
         )
@@ -343,17 +337,14 @@ def disabled_params(caps: Capabilities) -> dict[str, None] | None:
 def anthropic_effort(
     family: str,
     effort: str | None,
-    efforts: Mapping[str, str] = ANTHROPIC_EFFORTS,
-    levels: Mapping[str, tuple[str, ...]] = ANTHROPIC_EFFORT_LEVELS,
 ) -> str | None:
     """Return Anthropic's ``output_config.effort`` level, or None to send none.
 
-    *effort* maps through *efforts* and steps down to the next lower level
-    that *family* has in *levels*; effort none and families not listed send
-    none.
+    *effort* steps down to the next lower level *family* has; effort none and
+    families not listed send none.
     """
-    wanted = efforts.get(effort) if effort is not None else None
-    allowed = levels.get(family)
+    wanted = ANTHROPIC_EFFORTS.get(effort) if effort is not None else None
+    allowed = ANTHROPIC_EFFORT_LEVELS.get(family)
     if allowed is None or wanted is None:
         return None
     rank = ANTHROPIC_EFFORT_ORDER.index(wanted)
@@ -367,9 +358,6 @@ def anthropic_thinking(
     limit: int,
     *,
     model: str = "",
-    budgets: Mapping[str, int] = ANTHROPIC_BUDGETS,
-    default_budget: int = ANTHROPIC_DEFAULT_BUDGET,
-    log: logging.Logger = logger,
 ) -> dict[str, Any] | None:
     """Return Anthropic's ``thinking`` block, or None when thinking stays off.
 
@@ -384,27 +372,25 @@ def anthropic_thinking(
         return {"type": "adaptive"}
     upper = limit - ANSWER_RESERVE
     if upper < THINKING_FLOOR:
-        log.info(
+        logger.info(
             "No thinking for model %s: max_tokens=%d leaves no room for a "
             "thinking budget and an answer",
             model or caps.model_name,
             limit,
         )
         return None
-    budget = budgets.get(effort, default_budget)
+    budget = ANTHROPIC_BUDGETS.get(effort, ANTHROPIC_DEFAULT_BUDGET)
     return {"type": "enabled", "budget_tokens": min(budget, upper)}
 
 
-def google_thinking_level(
-    effort: str, caps: Capabilities, levels: Mapping[str, str] = GOOGLE_LEVELS
-) -> str | None:
+def google_thinking_level(effort: str, caps: Capabilities) -> str | None:
     """Return Gemini's ``thinking_level`` for *effort*, or None to send none.
 
     Gemini 2 models, models without a thinking-level control and efforts
     without a level send none; a level the model does not document becomes
     one it does (:func:`clamp_effort`).
     """
-    level = levels.get(effort)
+    level = GOOGLE_LEVELS.get(effort)
     if (
         caps.supports_reasoning_effort
         and level is not None
@@ -418,19 +404,15 @@ def google_thinking_budget(
     effort: str,
     caps: Capabilities,
     limit: int | None,
-    *,
-    ratios: Mapping[str, float] = GOOGLE_BUDGET_RATIOS,
-    family_caps: Mapping[str, int] = GOOGLE_BUDGET_CAPS,
-    default_cap: int = GOOGLE_BUDGET_CAP,
 ) -> int | None:
     """Return the ``thinking_budget`` of a Gemini 2 model, or None to send none.
 
-    The budget is the share of the output limit *limit* that *ratios* give
-    the effort, at least :data:`THINKING_FLOOR`, at most the family's largest
-    budget and below the limit. Effort none, an unknown limit or a limit
-    without room for the floor send none.
+    The budget is the effort's share of the output limit *limit*, at least
+    :data:`THINKING_FLOOR`, at most the family's largest budget and below the
+    limit. Effort none, an unknown limit or a limit without room for the floor
+    send none.
     """
-    ratio = ratios.get(effort)
+    ratio = GOOGLE_BUDGET_RATIOS.get(effort)
     if (
         not caps.supports_reasoning_effort
         or not caps.family.startswith("gemini-2")
@@ -438,7 +420,7 @@ def google_thinking_budget(
         or limit is None
     ):
         return None
-    cap = family_caps.get(caps.family, default_cap)
+    cap = GOOGLE_BUDGET_CAPS.get(caps.family, GOOGLE_BUDGET_CAP)
     budget = max(THINKING_FLOOR, min(int(limit * ratio), cap))
     budget = min(budget, limit - 1)
     return budget if budget >= THINKING_FLOOR else None

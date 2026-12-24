@@ -82,7 +82,6 @@ class RateLimiter:
         self.error_multiplier = 1.0
         self.max_error_multiplier = MAX_ERROR_MULTIPLIER
         self.total_requests = 0
-        self.total_wait_time = 0.0
         self._clock = clock
         self._lock = threading.Lock()
 
@@ -123,7 +122,6 @@ class RateLimiter:
             for timestamps in self.request_timestamps:
                 timestamps.append(now)
             self.total_requests += 1
-            self.total_wait_time += now - start
             return 0.0
 
     async def acquire(self, should_abort: Callable[[], bool] | None = None) -> float:
@@ -168,19 +166,6 @@ class RateLimiter:
             self.error_multiplier = min(
                 self.max_error_multiplier, self.error_multiplier * factor
             )
-
-    def stats(self) -> dict[str, Any]:
-        """Return request count, total and average wait, and the multiplier."""
-        with self._lock:
-            return {
-                "total_requests": self.total_requests,
-                "total_wait_time": round(self.total_wait_time, 2),
-                "average_wait": round(
-                    self.total_wait_time / max(1, self.total_requests), 4
-                ),
-                "queue_lengths": [len(ts) for ts in self.request_timestamps],
-                "error_multiplier": round(self.error_multiplier, 2),
-            }
 
 
 def parse_rate_limits(

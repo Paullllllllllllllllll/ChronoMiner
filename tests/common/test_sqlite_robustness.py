@@ -103,6 +103,11 @@ def _expect(process: subprocess.Popen[str], word: str) -> None:
         pytest.fail(f"child printed {line!r} instead of {word!r}:\n{err}")
 
 
+# =============================================================================
+# Busy reader and bounded queue
+# =============================================================================
+
+
 def test_a_busy_reader_delays_the_commit_with_warnings_and_no_error(
     tmp_path: Path,
 ) -> None:
@@ -179,6 +184,11 @@ def test_capacity_wait_pauses_until_the_pending_write_committed(
     assert _labels(db) == [("first", 0), ("second", 0)]
 
 
+# =============================================================================
+# Subprocess races
+# =============================================================================
+
+
 def test_two_processes_commit_400_transactions_into_one_database(
     tmp_path: Path,
 ) -> None:
@@ -205,6 +215,11 @@ def test_two_processes_commit_400_transactions_into_one_database(
     assert read(db, lambda c: c.execute("PRAGMA journal_mode").fetchone()[0]) == (
         "delete"
     )
+
+
+# =============================================================================
+# Killed writer and hot journal
+# =============================================================================
 
 
 def _kill_inside_transaction(db: Path) -> Path:
@@ -254,6 +269,11 @@ def test_read_helper_recovers_the_hot_journal_of_a_killed_child(
     assert [label for label, _ in rows] == ["before"] * 3 + ["committed"] * 5
     assert not journal.exists()
     assert _integrity(db) == "ok"
+
+
+# =============================================================================
+# Disk full
+# =============================================================================
 
 
 def test_a_full_database_raises_the_typed_error_and_keeps_earlier_rows(

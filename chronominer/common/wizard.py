@@ -232,10 +232,6 @@ class State:
         """Return the settings marker when the value is a settings default."""
         return self.settings_marker if self.from_settings(name) else None
 
-    def is_answered(self, name: str) -> bool:
-        """Whether an answer is stored for ``name``."""
-        return self._option(name).name in self._answers
-
     def set(self, name: str, value: Any) -> None:
         """Answer ``name`` with ``value``.
 
@@ -350,32 +346,6 @@ class StepContext:
         An empty answer sets ``empty`` when given; otherwise it is converted
         like any other text.
         """
-        return self._typed(name, message, validate, empty, path=False)
-
-    def path_option(
-        self,
-        name: str,
-        message: str,
-        *,
-        validate: Validator | None = None,
-        empty: Any = NO_DEFAULT,
-        only_directories: bool = False,
-    ) -> Nav:
-        """Ask for ``name`` as a path with completion."""
-        return self._typed(
-            name, message, validate, empty, path=True, only_directories=only_directories
-        )
-
-    def _typed(
-        self,
-        name: str,
-        message: str,
-        validate: Validator | None,
-        empty: Any,
-        *,
-        path: bool,
-        only_directories: bool = False,
-    ) -> Nav:
         option = self.state.table[name]
         if option.kind not in (Kind.VALUE, Kind.LIST):
             raise OptionError(f"{option.flag}: not a text option")
@@ -389,19 +359,9 @@ class StepContext:
 
         default = _text_of(option, self.state.value(name))
         marker = self.state.marker(name)
-        answer: str | Literal[Nav.BACK]
-        if path:
-            answer = self.prompter.path(
-                message,
-                default=default,
-                validate=check,
-                only_directories=only_directories,
-                marker=marker,
-            )
-        else:
-            answer = self.prompter.text(
-                message, default=default, validate=check, marker=marker
-            )
+        answer = self.prompter.text(
+            message, default=default, validate=check, marker=marker
+        )
         if answer is BACK:
             return BACK
         text = answer.strip()

@@ -90,11 +90,6 @@ class SummaryEmitter:
         """Whether a summary line was requested."""
         return self._stream is not None
 
-    @property
-    def emitted(self) -> bool:
-        """Whether the summary line has been written."""
-        return self._emitted
-
     def emit(self, fields: Mapping[str, Any]) -> bool:
         """Write ``{"dry_run": ..., **fields}``; return True if written now."""
         with self._lock:

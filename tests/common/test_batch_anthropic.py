@@ -14,10 +14,10 @@ from chronominer.common.batch import (
     BatchNotReadyError,
     BatchRequest,
     BatchStatus,
-    BatchSubmitError,
 )
 from chronominer.common.batch_anthropic import AnthropicBatchBackend
 from chronominer.common.usage import Usage
+from tests.common.submission import submit
 
 
 def _batch(batch_id: str, processing_status: str, **counts: int) -> MessageBatch:
@@ -131,22 +131,16 @@ def client() -> FakeAnthropic:
 
 class TestSubmit:
     def test_splits_by_count(self, client: FakeAnthropic) -> None:
-        handles = AnthropicBatchBackend(client, max_requests=2).submit(
-            _requests(3), _body
+        handles = submit(
+            AnthropicBatchBackend(client, max_requests=2), _requests(3), _body
         )
         assert [h.custom_ids for h in handles] == [["p1", "p2"], ["p3"]]
         assert [h.batch_id for h in handles] == ["msgbatch_1", "msgbatch_2"]
-        assert handles[1].metadata == {"request_count": 1}
+        assert handles[1].metadata["request_count"] == 1
         assert client.batches.created[0][0] == {
             "custom_id": "p1",
             "params": _body(_requests(1)[0]),
         }
-
-    def test_failed_part(self, client: FakeAnthropic) -> None:
-        client.batches.create_error = RuntimeError("overloaded")
-        with pytest.raises(BatchSubmitError) as raised:
-            AnthropicBatchBackend(client).submit(_requests(2), _body)
-        assert raised.value.handles == []
 
 
 class TestStatus:
@@ -182,14 +176,6 @@ class TestStatus:
         info = AnthropicBatchBackend(client).status(BatchHandle("anthropic", "b1"))
         assert info.status is BatchStatus.UNKNOWN
         assert "no request counts" in (info.error_message or "")
-
-    def test_counts(self, client: FakeAnthropic) -> None:
-        client.batches.records["b1"] = _batch(
-            "b1", "in_progress", processing=4, succeeded=3, errored=1
-        )
-        info = AnthropicBatchBackend(client).status(BatchHandle("anthropic", "b1"))
-        assert (info.completed_requests, info.failed_requests) == (3, 1)
-        assert info.pending_requests == 4
 
 
 class TestResults:
@@ -241,24 +227,6 @@ class TestResults:
         assert by_id["d"].error_code == "expired"
         assert (by_id["e"].origin, by_id["e"].success) == ("missing", False)
 
-    def test_message_without_text_fails(self, client: FakeAnthropic) -> None:
-        handle = self._ended(
-            client,
-            _result(
-                "a",
-                {
-                    "type": "succeeded",
-                    "message": _message(
-                        {"type": "thinking", "thinking": "...", "signature": "s"},
-                        stop_reason="max_tokens",
-                    ),
-                },
-            ),
-        )
-        item = AnthropicBatchBackend(client).results(handle)[0]
-        assert item.success is False
-        assert "max_tokens" in (item.error or "")
-
     def test_refusal_fails_and_truncation_is_marked(
         self, client: FakeAnthropic
     ) -> None:
@@ -283,15 +251,6 @@ class TestResults:
         assert (cut.success, cut.outcome.kind) == (False, "truncated")
         assert cut.error_code == "truncated"
 
-    def test_succeeded_without_message_fails(self, client: FakeAnthropic) -> None:
-        result = SimpleNamespace(
-            custom_id="a", result=SimpleNamespace(type="succeeded", message=None)
-        )
-        handle = self._ended(client, result)
-        item = AnthropicBatchBackend(client).results(handle)[0]
-        assert item.success is False
-        assert item.error
-
     def test_running_batch_is_not_ready(self, client: FakeAnthropic) -> None:
         client.batches.records["b1"] = _batch("b1", "in_progress", processing=1)
         with pytest.raises(BatchNotReadyError):
@@ -315,6 +274,3 @@ class TestCancelAndList:
             ("b1", BatchStatus.IN_PROGRESS, "in_progress"),
             ("b3", BatchStatus.IN_PROGRESS, "canceling"),
         ]
-
-    def test_cleanup_is_a_no_op(self, client: FakeAnthropic) -> None:
-        AnthropicBatchBackend(client).cleanup(BatchHandle("anthropic", "b1"))

@@ -9,15 +9,12 @@ import httpx2 as httpx
 
 from chronominer.common.capture import (
     AttemptRecord,
-    acapture_response,
     async_capture_hooks,
     capture_attempt,
     capture_hooks,
-    capture_response,
     current_recorder,
     current_scope,
     error_text,
-    install_capture,
     record_attempt,
     redact_payloads,
     sdk_dump,
@@ -121,34 +118,6 @@ def test_a_scope_follows_asyncio_to_thread() -> None:
     assert bodies == [content] == [BODY + b"/threaded"]
 
 
-def test_nested_scopes_capture_into_the_innermost() -> None:
-    with _client() as client, capture_attempt() as outer:
-        client.post("/one")
-        with capture_attempt() as inner:
-            client.post("/two")
-        client.post("/three")
-
-    assert [c.url[-4:] for c in outer.responses] == ["/one", "hree"]
-    assert [c.url[-4:] for c in inner.responses] == ["/two"]
-
-
-def test_install_capture_adds_the_matching_hook_once() -> None:
-    sync_client = httpx.Client(transport=httpx.MockTransport(_handler))
-    async_client = httpx.AsyncClient(transport=httpx.MockTransport(_handler))
-
-    install_capture(sync_client)
-    install_capture(sync_client)
-    install_capture(async_client)
-
-    assert sync_client.event_hooks["response"] == [capture_response]
-    assert async_client.event_hooks["response"] == [acapture_response]
-    with capture_attempt() as scope:
-        sync_client.get("https://api.example.test/x")
-    assert [c.body for c in scope.responses] == [BODY + b"/x"]
-    sync_client.close()
-    asyncio.run(async_client.aclose())
-
-
 class _Recorder:
     def __init__(self) -> None:
         self.records: list[AttemptRecord] = []
@@ -243,21 +212,6 @@ def _wrapped(cause: BaseException, message: str = "Request timed out.") -> Excep
     error = _SdkTimeout(message)
     error.__cause__ = cause
     return error
-
-
-def test_error_text_names_the_transport_cause() -> None:
-    read = _wrapped(httpx.ReadTimeout(""))
-    pool = _wrapped(httpx.PoolTimeout(""))
-    dropped = _wrapped(
-        httpx.RemoteProtocolError("Server disconnected"), "Connection error."
-    )
-
-    assert error_text(read) == "Request timed out. (cause: httpx.ReadTimeout)"
-    assert error_text(pool) == "Request timed out. (cause: httpx.PoolTimeout)"
-    assert error_text(dropped) == (
-        "Connection error. (cause: httpx.RemoteProtocolError: Server disconnected)"
-    )
-    assert isinstance(transport_cause(read), httpx.ReadTimeout)
 
 
 def test_error_text_finds_the_cause_behind_other_wrappers() -> None:

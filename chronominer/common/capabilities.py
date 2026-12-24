@@ -54,7 +54,6 @@ class Capabilities:
     supports_original_image_detail: bool = False
     default_image_detail: str = "auto"
     supports_media_resolution: bool = False
-    default_media_resolution: str = "high"
     image_original_patch_cap_30k: bool = False
     image_high_res_tier: bool = False
 

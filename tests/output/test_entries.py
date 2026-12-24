@@ -247,7 +247,9 @@ def test_reset_failed_and_stale_units_hide_their_entries(tmp_path: Path) -> None
             lease,
             UnitResult(KIND_CHUNK, 1, "failed", MODEL, PROVIDER, error="timeout"),
         )
-        await store.set_units_stale(lease, KIND_CHUNK, [2])
+        await store.write(
+            lease, lambda db: db.execute("UPDATE units SET stale = 1 WHERE idx = 2")
+        )
 
     _seed(tmp_path, step)
 

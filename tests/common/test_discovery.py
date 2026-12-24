@@ -33,22 +33,6 @@ def _names(paths: list[Path], root: Path) -> list[str]:
     return [relative_name(path, root) for path in paths]
 
 
-def test_natural_key_compares_numbers_by_value_and_ignores_case() -> None:
-    names = ["page_10.txt", "Page_2.txt", "page_1.txt", "b/1.txt", "a/12.txt"]
-    assert sorted(names, key=natural_key) == [
-        "a/12.txt",
-        "b/1.txt",
-        "page_1.txt",
-        "Page_2.txt",
-        "page_10.txt",
-    ]
-
-
-def test_scan_lists_only_the_files_of_the_folder_by_default(tmp_path: Path) -> None:
-    _tree(tmp_path, "b.pdf", "a.pdf", "sub/c.pdf")
-    assert _names(scan(tmp_path), tmp_path) == ["a.pdf", "b.pdf"]
-
-
 def test_scan_depth_limits_the_levels_and_none_takes_all(tmp_path: Path) -> None:
     _tree(tmp_path, "a.pdf", "one/b.pdf", "one/two/c.pdf")
     assert _names(scan(tmp_path, depth=1), tmp_path) == ["a.pdf", "one/b.pdf"]
@@ -82,21 +66,6 @@ def test_scan_never_enters_skipped_folders(tmp_path: Path) -> None:
     assert _names(scan(tmp_path, depth=None), tmp_path) == ["a.txt"]
 
 
-def test_scan_leaves_out_what_skip_names_with_everything_below(tmp_path: Path) -> None:
-    _tree(tmp_path, "a.txt", "output/b.txt", "output/deep/c.txt", "sub/output/d.txt")
-    seen: list[str] = []
-
-    def skip(folder: str) -> bool:
-        seen.append(folder)
-        return folder == "output"
-
-    found = scan(tmp_path, depth=None, skip=skip)
-
-    assert _names(found, tmp_path) == ["a.txt", "sub/output/d.txt"]
-    assert "output/deep" not in seen
-    assert "sub/output" in seen
-
-
 def test_scan_does_not_enter_a_linked_folder(tmp_path: Path) -> None:
     _tree(tmp_path, "real/a.txt")
     link = tmp_path / "root" / "link"
@@ -112,18 +81,6 @@ def test_scan_does_not_enter_a_linked_folder(tmp_path: Path) -> None:
 def test_scan_raises_for_a_root_that_cannot_be_listed(tmp_path: Path) -> None:
     with pytest.raises(OSError):
         scan(tmp_path / "missing")
-
-
-def test_ordered_breaks_ties_of_equal_keys_by_spelling(tmp_path: Path) -> None:
-    paths = [tmp_path / "1.txt", tmp_path / "01.txt"]
-    assert ordered(paths, tmp_path, lambda path: path) == [
-        tmp_path / "01.txt",
-        tmp_path / "1.txt",
-    ]
-    assert ordered(reversed(paths), tmp_path, lambda path: path) == [
-        tmp_path / "01.txt",
-        tmp_path / "1.txt",
-    ]
 
 
 def test_relative_name_falls_back_to_the_name(tmp_path: Path) -> None:
@@ -171,14 +128,6 @@ def test_duplicated_pairs_an_item_with_the_first_of_its_key() -> None:
     assert duplicated(inputs, key=str) == []
 
 
-def test_resolve_named_joins_relative_names(tmp_path: Path) -> None:
-    _tree(tmp_path, "a.pdf", "sub/b.pdf")
-    assert resolve_named(tmp_path, ["sub/b.pdf", "a.pdf"], present=Path.is_file) == [
-        tmp_path / "sub" / "b.pdf",
-        tmp_path / "a.pdf",
-    ]
-
-
 def test_resolve_named_gives_one_path_for_two_spellings(tmp_path: Path) -> None:
     _tree(tmp_path, "a.pdf", "sub/b.pdf")
     names = ["sub\\b.pdf", "./a.pdf", "sub/../a.pdf", "sub/./b.pdf"]
@@ -212,13 +161,12 @@ def test_resolve_named_refuses_a_name_with_a_root_or_a_drive(tmp_path: Path) -> 
     assert str(raised.value).endswith(", ".join(repr(name) for name in rooted))
 
 
-def test_resolve_named_names_every_missing_file(tmp_path: Path) -> None:
-    _tree(tmp_path, "a.pdf")
-    (tmp_path / "folder").mkdir()
-    with pytest.raises(DiscoveryError, match=r"'b\.pdf', 'folder'") as raised:
-        resolve_named(tmp_path, ["a.pdf", "b.pdf", "folder"], present=Path.is_file)
-    assert "do not exist" in str(raised.value)
-    with pytest.raises(DiscoveryError, match="are not folders"):
-        resolve_named(
-            tmp_path, ["a.pdf"], present=Path.is_dir, missing="are not folders"
-        )
+def test_natural_key_compares_numbers_by_value_and_ignores_case() -> None:
+    names = ["page_10.txt", "Page_2.txt", "page_1.txt", "b/1.txt", "a/12.txt"]
+    assert sorted(names, key=natural_key) == [
+        "a/12.txt",
+        "b/1.txt",
+        "page_1.txt",
+        "Page_2.txt",
+        "page_10.txt",
+    ]

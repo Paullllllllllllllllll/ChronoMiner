@@ -301,13 +301,6 @@ class OptionTable:
             group_titles=self._group_titles,
         )
 
-    def by_target(self, target: str) -> Option:
-        """Return the option that fills ``target``."""
-        for option in self._options.values():
-            if option.target == target:
-                return option
-        raise KeyError(target)
-
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         """Add every option to ``parser``; absent options leave no attribute."""
         groups: dict[str, Any] = {}

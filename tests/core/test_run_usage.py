@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 import chronominer.run as core
-from chronominer.common.testing import FakeRequest
+from chronominer.common.testing import FakeRequest, skip_waits
 from chronominer.common.usage import Usage
 from tests.conftest import make_settings, make_spec
 from tests.llm import helpers
@@ -22,8 +22,6 @@ ANSWER: dict[str, Any] = {
     "contains_no_content_of_requested_type": False,
     "entries": [],
 }
-_REAL_SLEEP = asyncio.sleep
-HEARTBEAT_TASK = "lease-heartbeat"
 
 
 def _text(path: Path, chunks: int) -> Path:
@@ -50,22 +48,13 @@ def _responder() -> Callable[[FakeRequest], Any]:
     return answer
 
 
-async def _yield_only(delay: float, result: Any = None) -> Any:
-    """Only yield, except in the lease heartbeat, which keeps its interval."""
-    task = asyncio.current_task()
-    if task is not None and task.get_name() == HEARTBEAT_TASK:
-        return await _REAL_SLEEP(delay, result)
-    await _REAL_SLEEP(0)
-    return result
-
-
 @pytest.fixture
 def scripted_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[core.RunResult, RecordingExt]:
     """Run a text of two chunks; the first extraction attempt fails."""
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
-    monkeypatch.setattr(asyncio, "sleep", _yield_only)
+    skip_waits(monkeypatch)
     recorder = RecordingExt().install(monkeypatch)
     helpers.install(monkeypatch, [_responder()])
     settings = make_settings(rate_limits=((100_000, 1),))

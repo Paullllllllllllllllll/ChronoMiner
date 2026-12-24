@@ -1,4 +1,4 @@
-# ChronoMiner v1.22.0
+# ChronoMiner v1.22.1
 
 <img src="assets/logo.svg" alt="ChronoMiner logo" width="64" align="right">
 
@@ -1169,8 +1169,9 @@ classifiers/    example classifiers
 The core imports nothing from `cli/` or `ui/`; it never prints, prompts or exits and
 reports through run events. `common/` holds the tool-agnostic modules shared with
 AutoExcerpter and ChronoTranscriber, vendored byte-identically: `common/MANIFEST.json`
-pins each file by its SHA-256, and `tests/common/test_manifest.py` fails when a copy
-drifts. ChronoMiner passes its own values to them: its image presets are
+pins each file by its SHA-256. Their tests in `tests/common/` are the same in every tool
+apart from the package name, pinned by a manifest of their own, and
+`tests/common/test_manifest.py` fails when a copy of either drifts. ChronoMiner passes its own values to them: its image presets are
 `IMAGE_PRESETS` in `spec.py`, its request rules `RULES` in `llm/options.py`, its
 shared option rows come from `common/standard_options.py` and its settings blocks
 from `common/settings_schema.py`. `ext.py` holds the extension hooks (extra

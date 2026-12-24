@@ -12,7 +12,6 @@ from chronominer.common.classifiers import (
     DEFAULT_FIRST_PAGES,
     AmbiguousNameError,
     Selection,
-    find_named_file,
     load_classifier,
     named_files,
     parse_classifier,
@@ -47,24 +46,6 @@ def _raw(**extra: Any) -> dict[str, Any]:
     }
     body.update(extra)
     return body
-
-
-def test_a_valid_file_parses_with_defaults() -> None:
-    classifier = parse_classifier(_raw())
-
-    assert (classifier.name, classifier.unit, classifier.per_request) == (
-        "front",
-        "page",
-        1,
-    )
-    assert classifier.description == ""
-    assert [q.kind for q in classifier.questions] == [
-        "choice",
-        "predicate",
-        "choice",
-        "score",
-    ]
-    assert classifier.selection is None
 
 
 @pytest.mark.parametrize(
@@ -220,17 +201,6 @@ def test_the_hash_covers_the_normalized_classifier() -> None:
     assert plain.as_dict()["questions"][0]["taxonomy"]
 
 
-def test_reordered_choices_change_the_hash() -> None:
-    raw = _raw()
-    reordered = _raw()
-    reordered["questions"][2]["choices"] = {
-        "blackletter": None,
-        "roman": "Roman type.",
-    }
-
-    assert parse_classifier(raw).sha256 != parse_classifier(reordered).sha256
-
-
 def test_load_names_the_file_in_errors(tmp_path: Path) -> None:
     path = tmp_path / "bad.json"
     path.write_text("{", encoding="utf-8")
@@ -280,16 +250,6 @@ def test_user_folders_come_before_the_bundled_folder(tmp_path: Path) -> None:
     assert named_files([user], bundled) == [own, bundled / "leaves.json"]
 
 
-def test_a_shadowed_bundled_file_is_not_found_by_its_name(tmp_path: Path) -> None:
-    bundled = tmp_path / "bundled"
-    _write(bundled, "front.json", "title_pages")
-    user = tmp_path / "project"
-    _write(user, "front.json", "front_project")
-
-    with pytest.raises(FileNotFoundError, match="Available: front_project"):
-        resolve_classifier("title_pages", bundled, [user])
-
-
 def test_a_classifier_in_two_user_folders_is_ambiguous(tmp_path: Path) -> None:
     first = _write(tmp_path / "one", "front.json", "front")
     second = _write(tmp_path / "two", "pages.json", "front")
@@ -308,9 +268,3 @@ def test_the_folders_searched_drop_repeats_and_end_with_the_bundled_one(
     one, two = tmp_path / "one", tmp_path / "two"
     folders = search_folders([one, two, tmp_path / "two" / ".." / "one"], tmp_path)
     assert folders == (one, two, tmp_path)
-
-
-def test_find_named_file_returns_none_when_nothing_matches(tmp_path: Path) -> None:
-    _write(tmp_path / "one", "front.json", "front")
-    assert find_named_file("missing", [tmp_path / "one"], tmp_path / "none") is None
-    assert find_named_file("  ", [tmp_path / "one"]) is None

@@ -24,7 +24,6 @@ from __future__ import annotations
 import io
 import json
 import logging
-import time
 from collections.abc import Mapping
 from typing import Any
 
@@ -264,36 +263,6 @@ class GoogleBatchBackend(BatchBackend):
         if not body.get("model"):
             raise ValueError(f"Gemini batch body of {request.custom_id} has no model")
         return {"key": request.custom_id, "request": dict(body)}
-
-    def _submit_part(self, entries: list[dict[str, Any]], *, label: str) -> BatchHandle:
-        model = _model_of(entries)
-        name = f"{label}-{int(time.time())}"
-        uploaded_name: str | None = None
-        if goes_inline(entries):
-            src: Any = _inline_source(entries)
-        else:
-            uploaded = self.client.files.upload(
-                file=io.BytesIO(_file_lines(entries)),
-                config={"display_name": name, "mime_type": "jsonl"},
-            )
-            uploaded_name = str(uploaded.name)
-            src = uploaded_name
-        try:
-            job = self.client.batches.create(
-                model=model, src=src, config={"display_name": name}
-            )
-        except Exception:
-            self._delete_files(uploaded_name)
-            raise
-        return BatchHandle(
-            provider=self.provider_name,
-            batch_id=str(job.name),
-            custom_ids=[str(entry["key"]) for entry in entries],
-            metadata={
-                "request_count": len(entries),
-                "input_file_name": uploaded_name,
-            },
-        )
 
     def request_bodies(self, part: BatchPart) -> dict[str, dict[str, Any]]:
         """Return each request of *part* as submitted.

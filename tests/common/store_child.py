@@ -40,10 +40,10 @@ async def acquire(db: Path, name: str) -> None:
     async with Store(db, TOOL) as store:
         await store.begin_run("acquire")
         doc_id = await store.ensure_document(name)
-        print("READY", flush=True)  # noqa: T201 - the parent reads stdout
+        print("READY", flush=True)
         await asyncio.to_thread(sys.stdin.readline)
         lease = await store.acquire(doc_id)
-        print(  # noqa: T201 - the parent reads stdout
+        print(
             "REFUSED" if lease is None else f"ACQUIRED {lease.generation}", flush=True
         )
         await asyncio.to_thread(sys.stdin.readline)

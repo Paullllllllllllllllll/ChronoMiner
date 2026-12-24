@@ -96,7 +96,6 @@ def load_settings(
     example: Path | None = None,
     explicit: Path | None = None,
     options: OptionTable | None = None,
-    defaults_key: str = "defaults",
 ) -> LoadedSettings:
     """Locate, read and split one settings file.
 
@@ -113,17 +112,17 @@ def load_settings(
             real.name,
         )
     data = read_yaml_mapping(path)
-    raw_defaults = data.pop(defaults_key, None)
+    raw_defaults = data.pop("defaults", None)
     if raw_defaults is None:
         raw_defaults = {}
     if not isinstance(raw_defaults, dict):
-        raise SettingsError(f"{path}: '{defaults_key}' must be a mapping")
+        raise SettingsError(f"{path}: 'defaults' must be a mapping")
     defaults: Mapping[str, Any] = raw_defaults
     if options is not None:
         try:
             defaults = options.check_defaults(raw_defaults)
         except OptionError as exc:
-            raise SettingsError(f"{path}: {defaults_key}: {exc}") from exc
+            raise SettingsError(f"{path}: defaults: {exc}") from exc
     return LoadedSettings(
         path=path, from_example=from_example, data=data, defaults=dict(defaults)
     )

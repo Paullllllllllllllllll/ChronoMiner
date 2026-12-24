@@ -1014,6 +1014,7 @@ SESSIONS: Final[Mapping[str, Callable[[Workspace], Script]]] = MappingProxyType(
 def workspace(
     tmp_path: Path, write_settings: SettingsWriter, monkeypatch: pytest.MonkeyPatch
 ) -> Workspace:
+    monkeypatch.chdir(tmp_path)
     return Workspace(tmp_path, write_settings, monkeypatch)
 
 

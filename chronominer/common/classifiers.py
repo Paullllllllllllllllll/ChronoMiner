@@ -55,7 +55,7 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -483,10 +483,6 @@ class AmbiguousNameError(ValueError):
         )
 
 
-type NameReader = Callable[[Path], str | None]
-"""Returns the name a JSON file declares, None when it declares none."""
-
-
 def declared_name(path: Path) -> str | None:
     """Return the ``name`` field of the JSON object in *path*, if it has one."""
     try:
@@ -543,7 +539,6 @@ def _file_names(value: str) -> list[str]:
 def _match(
     folder: Path,
     value: str,
-    declared: NameReader,
     shadowed: frozenset[str] = frozenset(),
 ) -> Path | None:
     """Return the file of *folder* that *value* names: by file name, else by name."""
@@ -554,7 +549,7 @@ def _match(
         if os.path.normcase(name) not in shadowed and candidate.is_file():
             return candidate
     for path in _files(folder):
-        if os.path.normcase(path.name) not in shadowed and declared(path) == value:
+        if os.path.normcase(path.name) not in shadowed and declared_name(path) == value:
             return path
     return None
 
@@ -571,13 +566,12 @@ def find_named_file(
     bundled: Path | str | None = None,
     *,
     kind: str = "file",
-    declared: NameReader = declared_name,
 ) -> Path | None:
     """Return the JSON file *value* names, None when nothing matches.
 
     *value* is, in this order: an existing file path; in the user *folders*,
     a file ``<value>.json`` (or *value* itself when it ends in ``.json``) or a
-    file whose name (*declared*) is *value*; the same in *bundled*, leaving
+    file whose declared name is *value*; the same in *bundled*, leaving
     out the files whose file name a user folder holds. Within one folder a
     file name wins over a declared name, and the first file in name order
     wins. *kind* names the file type in the error message.
@@ -595,18 +589,14 @@ def find_named_file(
     except (OSError, ValueError):
         pass
     user = _distinct(folders)
-    found = [
-        match
-        for folder in user
-        if (match := _match(folder, text, declared)) is not None
-    ]
+    found = [match for folder in user if (match := _match(folder, text)) is not None]
     if len(found) > 1:
         raise AmbiguousNameError(kind, text, found)
     if found:
         return found[0]
     if bundled is None or _key(Path(bundled)) in {_key(folder) for folder in user}:
         return None
-    return _match(Path(bundled), text, declared, _shadowed(user))
+    return _match(Path(bundled), text, _shadowed(user))
 
 
 def named_files(

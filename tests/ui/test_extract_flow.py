@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import io
 import sqlite3
 import time
@@ -14,7 +13,7 @@ from typing import Any
 import pytest
 from rich.console import Console
 
-from chronominer.common.testing import KEEP, ScriptedPrompter, WriteGuard
+from chronominer.common.testing import KEEP, ScriptedPrompter, WriteGuard, skip_waits
 from chronominer.common.wizard import Decision, Outcome, State
 from chronominer.spec import OPTIONS, RunSpec, parse
 from chronominer.ui.extract import flow
@@ -28,18 +27,6 @@ from tests.ui.conftest import DUMMY_KEYS
 
 SCHEMA = "WageRecords"
 
-_ASYNC_SLEEP = asyncio.sleep
-HEARTBEAT_TASK = "lease-heartbeat"
-
-
-async def _yield_only(delay: float, result: Any = None) -> Any:
-    """Only yield, except in the lease heartbeat, which keeps its interval."""
-    task = asyncio.current_task()
-    if task is not None and task.get_name() == HEARTBEAT_TASK:
-        return await _ASYNC_SLEEP(delay, result)
-    await _ASYNC_SLEEP(0)
-    return result
-
 
 @pytest.fixture
 def fake_llm(monkeypatch: pytest.MonkeyPatch) -> FakeLLM:
@@ -52,8 +39,7 @@ def fake_llm(monkeypatch: pytest.MonkeyPatch) -> FakeLLM:
     for name, value in DUMMY_KEYS.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(prompts_module, "CONTEXT_DIR", CONTEXT_DIR)
-    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
-    monkeypatch.setattr(asyncio, "sleep", _yield_only)
+    skip_waits(monkeypatch)
     return controller
 
 
@@ -345,7 +331,7 @@ def test_a_dry_run_session_writes_nothing(
     )
     assert outcome.answers["dry_run"] is True
     before = _files(scanned_pdf.parent, out)
-    write_guard.start([tmp_path / "home", tmp_path / "tmp"])
+    write_guard.start([tmp_path / "home"])
     try:
         code, screen = _execute(session, outcome)
         stray = write_guard.consume()

@@ -1,5 +1,12 @@
 # Changelog
 
+- **v1.22.1** (24 December 2026) -- The shared modules lose code no tool called, above
+  all the one-step batch submission that the separate upload and create steps had
+  replaced, and the four image preset functions become one table. The tests of the
+  shared modules are now the same files in AutoExcerpter, ChronoMiner and
+  ChronoTranscriber, pinned by a manifest beside them. The test suite no longer waits
+  out rate limits in real time, which had cost one test 30 seconds. Runs behave as
+  before.
 - **v1.22.0** (20 December 2026) -- The capability table adds OpenAI's
   gpt-6.3-astra with the reasoning efforts `low` to `max` and structured outputs but
   no Flex processing, and the wizard lists it among its model suggestions.

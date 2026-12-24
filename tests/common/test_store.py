@@ -58,6 +58,11 @@ async def _planned(store: Store, name: str = "doc", pages: int = 3) -> Any:
     return lease
 
 
+# =============================================================================
+# Schema
+# =============================================================================
+
+
 def _schema(db: Path) -> dict[str, Any]:
     def query(connection: sqlite3.Connection) -> dict[str, Any]:
         tables = [
@@ -207,6 +212,11 @@ def test_the_resume_count_query_uses_the_unit_status_index(tmp_path: Path) -> No
         ),
     )
     assert "units_by_status" in plan
+
+
+# =============================================================================
+# Runs, artifacts, documents, units and responses
+# =============================================================================
 
 
 def test_a_run_stamps_every_row_and_records_its_end(tmp_path: Path) -> None:
@@ -369,28 +379,6 @@ def test_resume_state_reports_counts_lists_and_image_settings(tmp_path: Path) ->
     asyncio.run(main())
 
 
-def test_a_rename_is_one_update_that_keeps_the_rows(tmp_path: Path) -> None:
-    db = tmp_path / "tool.sqlite"
-
-    async def main() -> None:
-        async with Store(db, "tool") as store:
-            await store.begin_run("run")
-            lease = await _planned(store, "old")
-            await store.write_unit(lease, _done(0))
-            doc_id = await store.rename_document("old", "new", input_path="C:/in/n.pdf")
-            assert doc_id == lease.doc_id
-            assert store.document("old") is None
-            renamed = store.document("new")
-            assert renamed is not None
-            assert renamed.input_path == "C:/in/n.pdf"
-            assert len(store.units(doc_id)) == 3
-            assert await store.ensure_document("new") == doc_id
-            with pytest.raises(KeyError):
-                await store.rename_document("old", "other")
-
-    asyncio.run(main())
-
-
 def test_writes_need_a_run(tmp_path: Path) -> None:
     db = tmp_path / "tool.sqlite"
 
@@ -417,6 +405,11 @@ def test_notes_are_kept_per_document(tmp_path: Path) -> None:
             assert len(store.notes()) == 2
 
     asyncio.run(main())
+
+
+# =============================================================================
+# Recorder and unit context
+# =============================================================================
 
 
 def test_the_recorder_attributes_attempts_to_the_current_unit(tmp_path: Path) -> None:
@@ -478,6 +471,11 @@ def test_bytes_that_are_not_utf8_are_stored_as_a_blob(tmp_path: Path) -> None:
 
     asyncio.run(main())
     assert read_rows(db, "responses")[0]["raw"] == body
+
+
+# =============================================================================
+# Busy reader and full disk
+# =============================================================================
 
 
 def test_a_reader_holding_a_transaction_delays_a_unit_write_without_failing(

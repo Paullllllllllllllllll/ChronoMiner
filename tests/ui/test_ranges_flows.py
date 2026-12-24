@@ -108,10 +108,6 @@ def settings_words(session: Session) -> list[str]:
     return ["--settings", str(absolute(session.settings_path or ""))]
 
 
-def generate_script(path: Path, *, start: str = "run") -> list[Any]:
-    return [KEEP, str(path), "60", KEEP, KEEP, start]
-
-
 def adjust_script(path: Path, *, start: str = "run") -> list[Any]:
     return [
         KEEP,

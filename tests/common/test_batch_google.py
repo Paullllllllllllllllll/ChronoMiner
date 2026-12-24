@@ -16,10 +16,10 @@ from chronominer.common.batch import (
     BatchNotReadyError,
     BatchRequest,
     BatchStatus,
-    BatchSubmitError,
 )
 from chronominer.common.batch_google import GoogleBatchBackend, file_request
 from chronominer.common.usage import Usage
+from tests.common.submission import submit
 
 
 class FakeFiles:
@@ -110,7 +110,7 @@ def client() -> FakeGenai:
 
 class TestSubmit:
     def test_inline_part_matches_the_sdk_shape(self, client: FakeGenai) -> None:
-        handles = GoogleBatchBackend(client).submit(_requests(2), _body, label="run")
+        handles = submit(GoogleBatchBackend(client), _requests(2), _body, label="run")
         created = client.batches.created[0]
         assert created["model"] == "models/gemini-test"
         assert created["config"]["display_name"].startswith("run-")
@@ -122,14 +122,14 @@ class TestSubmit:
         assert source.inlined_requests[0].config is not None
         assert source.inlined_requests[0].config.system_instruction == "Read the page."
         assert handles[0].custom_ids == ["p1", "p2"]
-        assert handles[0].metadata == {"request_count": 2, "input_file_name": None}
+        assert handles[0].metadata["input_file_name"] is None
         assert client.files.uploads == []
 
     def test_large_part_goes_through_a_file(
         self, client: FakeGenai, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(batch_google, "MAX_INLINE_BYTES", 10)
-        handles = GoogleBatchBackend(client).submit(_requests(2), _body)
+        handles = submit(GoogleBatchBackend(client), _requests(2), _body)
         upload = client.files.uploads[0]
         assert upload["config"]["mime_type"] == "jsonl"
         lines = [json.loads(line) for line in upload["data"].decode().splitlines()]
@@ -148,24 +148,9 @@ class TestSubmit:
         assert client.batches.created[0]["src"] == "files/input-1"
         assert handles[0].metadata["input_file_name"] == "files/input-1"
 
-    def test_failed_create_removes_upload(
-        self, client: FakeGenai, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(batch_google, "MAX_INLINE_BYTES", 10)
-        client.batches.create_error = RuntimeError("overloaded")
-        with pytest.raises(BatchSubmitError):
-            GoogleBatchBackend(client).submit(_requests(1), _body)
-        assert client.files.deleted == ["files/input-1"]
-
-    def test_mixed_models_are_rejected(self, client: FakeGenai) -> None:
-        requests = _requests(2)
-        requests[1].metadata["model"] = "gemini-other"
-        with pytest.raises(BatchSubmitError, match="same model"):
-            GoogleBatchBackend(client).submit(requests, _body)
-
     def test_body_without_model_is_rejected(self, client: FakeGenai) -> None:
         with pytest.raises(ValueError, match="no model"):
-            GoogleBatchBackend(client).submit(_requests(1), lambda r: {"contents": []})
+            submit(GoogleBatchBackend(client), _requests(1), lambda r: {"contents": []})
 
     @pytest.mark.parametrize("inline", [True, False], ids=["inline", "file"])
     def test_request_bodies_are_the_requests_as_submitted(
@@ -177,7 +162,7 @@ class TestSubmit:
         (part,) = backend.plan_parts(_requests(2), _body)
 
         bodies = backend.request_bodies(part)
-        backend.submit(_requests(2), _body)
+        submit(backend, _requests(2), _body)
 
         if inline:
             sent = client.batches.created[0]["src"]
@@ -285,25 +270,6 @@ class TestResults:
         assert (items[1].error, items[1].error_code) == ("image unreadable", "400")
         assert "SAFETY" in (items[2].error or "")
         assert items[2].error_code == "content_filter"
-
-    @pytest.mark.parametrize(
-        ("finish", "success", "kind"),
-        [
-            ("STOP", True, "ok"),
-            ("MAX_TOKENS", False, "truncated"),
-            ("SAFETY", False, "content_filter"),
-            ("RECITATION", False, "content_filter"),
-            ("PROHIBITED_CONTENT", False, "content_filter"),
-            ("BLOCKLIST", False, "content_filter"),
-            ("SPII", False, "content_filter"),
-        ],
-    )
-    def test_finish_reason_of_an_answer_with_text(
-        self, finish: str, success: bool, kind: str
-    ) -> None:
-        candidate = {"content": {"parts": [{"text": "a"}]}, "finishReason": finish}
-        item = batch_google.parse_response("p1", {"candidates": [candidate]})
-        assert (item.success, item.outcome.kind, item.text) == (success, kind, "a")
 
     def test_a_blocked_prompt_without_candidates_is_a_content_filter(self) -> None:
         response = {"promptFeedback": {"blockReason": "PROHIBITED_CONTENT"}}

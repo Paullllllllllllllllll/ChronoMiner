@@ -39,13 +39,10 @@ from chronominer.common.classifiers import (
     search_folders,
 )
 from chronominer.common.image_presets import (
+    FAMILY_PRESETS,
     DetailCheck,
     DetailRules,
     ImagePresets,
-    anthropic_preset,
-    custom_preset,
-    google_preset,
-    openai_preset,
 )
 from chronominer.common.options import (
     Condition,
@@ -810,12 +807,7 @@ def classifier_names(
 
 
 IMAGE_PRESETS = ImagePresets(
-    families={
-        "openai": openai_preset(),
-        "anthropic": anthropic_preset(),
-        "google": google_preset(),
-        "custom": custom_preset(),
-    },
+    families=FAMILY_PRESETS,
     detail=DetailRules(
         checks={
             "openai": DetailCheck(
@@ -1122,10 +1114,6 @@ def _decision_options() -> list[Option]:
     )
 
 
-def _image_options() -> list[Option]:
-    return image_options()
-
-
 _GROUP_TITLES = {
     "input": "input",
     "output": "output",
@@ -1292,14 +1280,14 @@ OPTIONS = OptionTable(
         *_chunking_options(),
         *_model_options(),
         *_decision_options(),
-        *_image_options(),
+        *image_options(),
         *_run_options(),
     ],
     group_titles=_GROUP_TITLES,
 )
 
 _MODEL_NAMES = tuple(option.name for option in _model_options())
-_IMAGE_NAMES = tuple(option.name for option in _image_options())
+_IMAGE_NAMES = tuple(option.name for option in image_options())
 
 
 def _input_option(help: str, *, metavar: str = "PATH", **extra: Any) -> Option:

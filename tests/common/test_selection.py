@@ -1,113 +1,112 @@
-"""Page-range grammar: parsing, resolution against a page count and description."""
+"""Page-range grammar and item selection."""
 
 from __future__ import annotations
 
 import pytest
 
-from chronominer.common.selection import PageRange, parse_page_range
+from chronominer.common.selection import (
+    ItemSelection,
+    PageRange,
+    is_numeric_selection,
+    parse_page_range,
+    select_items,
+)
+
+# Item names of the characterization tree: alpha.pdf, sub/beta.pdf, scans/.
+TREE_NAMES = ["alpha.pdf", "beta.pdf", "scans"]
 
 
-class TestParsePageRange:
-    @pytest.mark.unit
-    @pytest.mark.parametrize(
-        ("text", "first_n"),
-        [("5", 5), ("3", 3), ("first:10", 10), ("first : 3", 3)],
-    )
-    def test_first_n(self, text: str, first_n: int) -> None:
-        pr = parse_page_range(text)
-        assert pr.first_n == first_n
-        assert pr.last_n is None
-        assert pr.spans == ()
-
-    @pytest.mark.unit
-    @pytest.mark.parametrize(("text", "last_n"), [("last:7", 7), ("LAST:2", 2)])
-    def test_last_n(self, text: str, last_n: int) -> None:
-        pr = parse_page_range(text)
-        assert pr.last_n == last_n
-        assert pr.first_n is None
-
-    @pytest.mark.unit
-    @pytest.mark.parametrize(
-        ("text", "spans"),
-        [
-            ("3-7", ((2, 6),)),
-            ("3-", ((2, 2**31),)),
-            ("-7", ((0, 6),)),
-            ("1,3,5-8", ((0, 0), (2, 2), (4, 7))),
-            ("1-5,3-8", ((0, 7),)),
-            ("1-3,4-6", ((0, 5),)),
-        ],
-    )
-    def test_spans_are_zero_indexed_and_merged(
-        self, text: str, spans: tuple[tuple[int, int], ...]
-    ) -> None:
-        pr = parse_page_range(text)
-        assert pr.first_n is None
-        assert pr.last_n is None
-        assert pr.spans == spans
-
-    @pytest.mark.unit
-    def test_raw_preserved(self) -> None:
-        pr = parse_page_range("first:5")
-        assert pr.raw == "first:5"
-
-    @pytest.mark.unit
-    @pytest.mark.parametrize(
-        ("text", "message"),
-        [
-            ("", "cannot be empty"),
-            ("0", "positive"),
-            ("first:0", "positive"),
-            ("last:0", "positive"),
-            ("7-3", "must not exceed"),
-            ("abc", "Invalid"),
-            ("-", "both sides are empty"),
-        ],
-    )
-    def test_invalid_text_raises(self, text: str, message: str) -> None:
-        with pytest.raises(ValueError, match=message):
-            parse_page_range(text)
+@pytest.mark.parametrize(
+    ("spec", "total", "expected"),
+    [
+        ("5", 10, [0, 1, 2, 3, 4]),
+        ("first:5", 10, [0, 1, 2, 3, 4]),
+        ("FIRST : 2", 10, [0, 1]),
+        ("last:3", 10, [7, 8, 9]),
+        ("3-7", 10, [2, 3, 4, 5, 6]),
+        ("3-", 5, [2, 3, 4]),
+        ("-3", 10, [0, 1, 2]),
+        ("1,3,5-8", 10, [0, 2, 4, 5, 6, 7]),
+        ("5-8,1,3", 10, [0, 2, 4, 5, 6, 7]),
+        ("2-4,3-6", 10, [1, 2, 3, 4, 5]),
+        ("20", 3, [0, 1, 2]),
+        ("last:20", 3, [0, 1, 2]),
+        ("8-12", 9, [7, 8]),
+        ("12-15", 9, []),
+    ],
+)
+def test_page_range_resolves(spec: str, total: int, expected: list[int]) -> None:
+    assert parse_page_range(spec).resolve(total) == expected
 
 
-class TestPageRangeResolve:
-    @pytest.mark.unit
-    @pytest.mark.parametrize(
-        ("text", "total", "expected"),
-        [
-            ("5", 20, [0, 1, 2, 3, 4]),
-            ("50", 10, list(range(10))),
-            ("last:3", 10, [7, 8, 9]),
-            ("last:50", 5, [0, 1, 2, 3, 4]),
-            ("3-7", 20, [2, 3, 4, 5, 6]),
-            ("3-100", 10, [2, 3, 4, 5, 6, 7, 8, 9]),
-            ("8-", 10, [7, 8, 9]),
-            ("-3", 10, [0, 1, 2]),
-            ("1,3,5-8", 20, [0, 2, 4, 5, 6, 7]),
-            ("3-3", 10, [2]),
-            ("5", 0, []),
-            ("5", -1, []),
-        ],
-    )
-    def test_resolve(self, text: str, total: int, expected: list[int]) -> None:
-        assert parse_page_range(text).resolve(total) == expected
+@pytest.mark.parametrize(
+    "spec", ["", "  ", "0", "first:0", "last:0", "0-3", "5-3", "-", "a", "1,x", ","]
+)
+def test_page_range_rejects_malformed(spec: str) -> None:
+    with pytest.raises(ValueError):
+        parse_page_range(spec)
 
 
-class TestPageRangeDescribe:
-    @pytest.mark.unit
-    @pytest.mark.parametrize(
-        ("text", "expected"),
-        [
-            ("first:5", "first 5 page(s)"),
-            ("last:3", "last 3 page(s)"),
-            ("3-7", "pages 3-7"),
-            ("1,3,5-8", "pages 1,3,5-8"),
-            ("3-3", "pages 3"),
-            ("3-", "pages 3-"),
-        ],
-    )
-    def test_describe(self, text: str, expected: str) -> None:
-        assert parse_page_range(text).describe() == expected
+def test_page_range_select_slices_first_and_last() -> None:
+    units = ["a", "b", "c", "d"]
+    assert parse_page_range("first:2").select(units) == ["a", "b"]
+    assert parse_page_range("last:2").select(units) == ["c", "d"]
+    assert parse_page_range("2,4").select(units) == ["b", "d"]
 
-    @pytest.mark.unit
-    def test_default_describe_all_pages(self) -> None:
-        assert PageRange().describe() == "all pages"
+
+def test_page_range_resolve_of_empty_document() -> None:
+    assert parse_page_range("1-3").resolve(0) == []
+
+
+def test_page_range_describe() -> None:
+    assert parse_page_range("4").describe() == "first 4 page(s)"
+    assert parse_page_range("last:2").describe() == "last 2 page(s)"
+    assert parse_page_range("3-3").describe() == "pages 3"
+    assert parse_page_range("1,3-5,9-").describe() == "pages 1,3-5,9-"
+    assert PageRange().describe() == "all pages"
+
+
+@pytest.mark.parametrize(
+    ("expr", "expected"),
+    [
+        pytest.param("2", ["beta.pdf"], id="directory_select_number"),
+        pytest.param("2-3", ["beta.pdf", "scans"], id="directory_select_range"),
+        pytest.param("alph", ["alpha.pdf"], id="directory_select_name"),
+    ],
+)
+def test_golden_selections(expr: str, expected: list[str]) -> None:
+    assert select_items(TREE_NAMES, expr).pick(TREE_NAMES) == expected
+
+
+def test_name_search_matching_nothing_is_empty() -> None:
+    selection = select_items(TREE_NAMES, "gamma")
+    assert selection == ItemSelection(indices=(), by_name=True)
+
+
+def test_out_of_range_and_malformed_parts_are_reported() -> None:
+    selection = select_items(TREE_NAMES, "0,2,4,2-5,-1,1-2-3,3-")
+    assert selection.indices == (1,)
+    assert selection.unmatched == ("0", "4", "2-5", "-1", "1-2-3", "3-")
+    assert not selection.by_name
+
+
+@pytest.mark.parametrize(
+    ("expr", "numeric"),
+    [
+        ("2", True),
+        ("1-3", True),
+        ("1, 3; 5", True),
+        ("-", False),
+        (",", False),
+        ("vol2", False),
+        ("2 a", False),
+        ("", False),
+    ],
+)
+def test_numeric_detection(expr: str, numeric: bool) -> None:
+    assert is_numeric_selection(expr) is numeric
+
+
+def test_name_search_ignores_case_and_outer_spaces() -> None:
+    assert select_items(TREE_NAMES, "  BETA ").indices == (1,)
+    assert select_items(TREE_NAMES, "a").indices == (0, 1, 2)

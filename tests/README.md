@@ -17,13 +17,13 @@ tests/
 ├── classify/              # the classify commands over a fake decision API,
 │                          # reuse, refusals and the entry staleness triggers
 ├── cli/                   # the console script: help goldens, commands, warnings
-├── common/                # chronominer/common/: hash check, SQLite, store,
-│                          # capture, selection and the batch backends
+├── common/                # chronominer/common/: hash check, store, batch
+│                          # backends, images, retries, options, wizard;
+│                          # the same files in every sibling tool
 ├── core/                  # plan and run, spec, argv to spec, settings, events,
 │                          # schema resolution, discovery, extension seam
 ├── extract/               # chunks, page sources, image settings, requests,
 │                          # response parsing and the extraction units
-├── images/                # chronominer/common/ image and native PDF helpers
 ├── llm/                   # model clients, options, capabilities, prompts,
 │                          # retries and attempt capture
 ├── output/                # entries table, resume classification, the
@@ -62,7 +62,8 @@ downloaded.
 The autouse `_hermetic` fixture then gives each test its own copy of that
 setup under `tmp_path`:
 
-- the home variables, `TEMP`, `TMP`, `TMPDIR` and `tempfile.tempdir`;
+- the home variables, `TEMP`, `TMP`, `TMPDIR` and `tempfile.tempdir`, all on
+  one folder;
 - the default settings file (`config/settings.yaml`), so a real settings file
   in the repository is never read;
 - the default logs directory.
@@ -163,9 +164,8 @@ Async tests need no marker: `asyncio_mode = "auto"` is set.
 ## Fixtures
 
 Shared fixtures and builders are in `tests/conftest.py`: `write_guard` from
-the harness, the `make_spec`, `make_settings` and `make_job` builders, temp
-directories and sample text, PDF and image inputs, and the environment
-fixtures `mock_env_no_api_keys` and `mock_env_with_openai_key`. The
+the harness, the `make_spec`, `make_settings` and `make_job` builders,
+`temp_dir` and `mock_env_with_openai_key`. The
 characterization fixtures (`fake_llm`, `fake_batch`, `golden`, `case_root`,
 `project_context`) are in `tests/characterization/conftest.py`. Consult both
 files for the authoritative list.

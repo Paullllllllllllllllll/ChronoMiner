@@ -1,6 +1,6 @@
 [project]
 name = "chronominer"
-version = "1.22.0"
+version = "1.22.1"
 description = "Structured data extraction from text, images, and PDFs using schema-based LLM processing"
 requires-python = ">=3.13"
 license = "MIT"
@@ -66,6 +66,8 @@ filterwarnings = [
     "ignore::PendingDeprecationWarning",
 ]
 asyncio_mode = "auto"
+# Passed tests drop their folders; a run need not delete them afterwards.
+tmp_path_retention_policy = "failed"
 
 [tool.mypy]
 python_version = "3.13"
@@ -109,6 +111,8 @@ max-args = 8
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PLR0913", "D"]
+# Child processes of the store tests report to their parent on stdout.
+"tests/common/*_child.py" = ["T201"]
 "notebooks/**" = ["D"]
 "scratch/**" = ["D"]
 "chronominer/cli/**" = ["T201"]

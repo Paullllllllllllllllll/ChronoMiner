@@ -516,7 +516,6 @@ def chunk_request(payload: Any, *, detail: str | None = None) -> BatchRequest | 
             image_base64=str(image),
             mime_type=getattr(payload, "mime_type", None) or "image/jpeg",
             image_detail=detail,
-            order_index=index,
         )
     text = getattr(payload, "text", None)
     if not text:
@@ -525,7 +524,6 @@ def chunk_request(payload: Any, *, detail: str | None = None) -> BatchRequest | 
     return BatchRequest(
         custom_id=f"chunk-{index}",
         text=str(text),
-        order_index=index,
         metadata={CONTEXT_LINES_KEY: str(context)} if context else {},
     )
 

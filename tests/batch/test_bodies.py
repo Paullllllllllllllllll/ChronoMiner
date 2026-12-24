@@ -599,7 +599,7 @@ def test_context_lines_precede_the_text_chunk_as_in_the_sync_path(
         texts = [part["text"] for part in body["contents"][0]["parts"]]
     assert texts == [lines, "Paid to John Carter, mason, 2s."]
     assert chunk_request(replace(chunk, context="")) == BatchRequest(
-        "chunk-1", text=chunk.text, order_index=1
+        "chunk-1", text=chunk.text
     )
 
 

@@ -37,6 +37,7 @@ from chronominer.common.testing import (
     home_env,
     is_loopback_address,
     is_secret_env_var,
+    reuse_ssl_contexts,
 )
 from chronominer.settings import Settings
 from chronominer.spec import RunSpec, resolve_spec
@@ -182,6 +183,7 @@ def pytest_configure(config: pytest.Config) -> None:
     env.update(dict.fromkeys(xdg_names, str(session_home)))
     for name, value in env.items():
         _set_session_env(name, value)
+    reuse_ssl_contexts()
     _install_write_guard()
 
 
@@ -310,49 +312,30 @@ def _restore_loggers(state: LoggerState) -> None:
             logger.setLevel(level)
 
 
-@pytest.fixture(scope="session")
-def repo_root() -> Path:
-    """Return the repository root."""
-    return PROJECT_ROOT
-
-
 @pytest.fixture(autouse=True, scope="session")
 def _ensure_repo_on_syspath() -> None:
     if str(PROJECT_ROOT) not in sys.path:
         sys.path.insert(0, str(PROJECT_ROOT))
 
 
-@pytest.fixture
-def tool_area(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Return the per-test directory for config, logs and state.
-
-    It lies beside ``tmp_path``, not inside it, so a test that lists
-    ``tmp_path`` sees only its own files.
-    """
-    return tmp_path_factory.mktemp("cm")
-
-
 @pytest.fixture(autouse=True)
 def _hermetic(
     tmp_path: Path,
     tmp_path_factory: pytest.TempPathFactory,
-    tool_area: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[WriteGuard]:
     """Redirect per-user paths, settings and logs."""
     import chronominer.settings as settings_module
 
     home = tmp_path / "home"
-    temp = tmp_path / "tmp"
-    for directory in (home, temp):
-        directory.mkdir()
+    home.mkdir()
     for name, value in home_env(home).items():
         monkeypatch.setenv(name, value)
     for name in XDG_VARS:
         monkeypatch.setenv(name, str(home))
     for name in ("TEMP", "TMP", "TMPDIR"):
-        monkeypatch.setenv(name, str(temp))
-    monkeypatch.setattr(tempfile, "tempdir", str(temp))
+        monkeypatch.setenv(name, str(home))
+    monkeypatch.setattr(tempfile, "tempdir", str(home))
 
     monkeypatch.setattr(
         settings_module,
@@ -391,66 +374,6 @@ def temp_dir(tmp_path: Path) -> Generator[Path]:
     out_dir = tmp_path / "temp_dir"
     out_dir.mkdir()
     yield out_dir
-
-
-@pytest.fixture
-def temp_input_dir(temp_dir: Path) -> Path:
-    """Create a temporary input directory structure."""
-    input_dir = temp_dir / "input"
-    input_dir.mkdir(parents=True, exist_ok=True)
-    return input_dir
-
-
-@pytest.fixture
-def temp_output_dir(temp_dir: Path) -> Path:
-    """Create a temporary output directory structure."""
-    output_dir = temp_dir / "output"
-    output_dir.mkdir(parents=True, exist_ok=True)
-    return output_dir
-
-
-@pytest.fixture
-def sample_image_folder(temp_input_dir: Path) -> Path:
-    """Create a sample image folder with placeholder images."""
-    img_folder = temp_input_dir / "test_images"
-    img_folder.mkdir(parents=True, exist_ok=True)
-
-    # Placeholder image files: empty files with image extensions.
-    for i in range(3):
-        (img_folder / f"page_{i + 1:03d}.png").write_bytes(b"")
-
-    return img_folder
-
-
-@pytest.fixture
-def sample_pdf_file(temp_input_dir: Path) -> Path:
-    """Create a placeholder PDF file for testing."""
-    pdf_path = temp_input_dir / "test_document.pdf"
-    # A PDF header only: not a valid PDF, but enough for path tests.
-    pdf_path.write_bytes(b"%PDF-1.4\n")
-    return pdf_path
-
-
-@pytest.fixture
-def sample_text_file(temp_input_dir: Path) -> Path:
-    """Create a sample text input for testing."""
-    txt_path = temp_input_dir / "sample_wage_book.txt"
-    txt_path.write_text(
-        "Wage book of the town mason, 1791\n\n"
-        "Johann Meier, journeyman, 12 days at 30 kr., 6 fl.\n"
-        "Hans Keller, apprentice, 12 days at 15 kr., 3 fl.\n\n"
-        "Paid on Saturday, 14 May.\n",
-        encoding="utf-8",
-    )
-    return txt_path
-
-
-@pytest.fixture
-def mock_env_no_api_keys() -> Generator[None]:
-    """Mock environment with no API keys set."""
-    env_copy = {k: v for k, v in os.environ.items() if not is_secret_env_var(k)}
-    with patch.dict(os.environ, env_copy, clear=True):
-        yield
 
 
 @pytest.fixture

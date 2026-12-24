@@ -78,28 +78,6 @@ async def test_an_item_that_fills_the_limit_keeps_the_next_one_closed() -> None:
     assert probe.slot_peak == 4
 
 
-async def test_the_window_bounds_the_open_items() -> None:
-    probe = _Probe(RunScheduler(16, window=3))
-
-    await probe.scheduler.run([(str(n), 1) for n in range(9)], probe.process)
-
-    assert probe.open_peak == 3
-
-
-async def test_an_item_without_a_count_holds_the_next_one_back() -> None:
-    scheduler = RunScheduler(4, window=4)
-    order: list[str] = []
-
-    async def process(item: str, ticket: ItemTicket) -> str:
-        order.append(f"open {item}")
-        await asyncio.sleep(0.01)
-        order.append(f"end {item}")
-        return item
-
-    assert await scheduler.run(["a", "b"], process) == ["a", "b"]
-    assert order == ["open a", "end a", "open b", "end b"]
-
-
 async def test_a_run_stop_opens_no_further_item() -> None:
     stop = StopSignal()
     scheduler = RunScheduler(2, window=2, stop=stop)

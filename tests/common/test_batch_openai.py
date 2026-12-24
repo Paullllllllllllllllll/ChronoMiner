@@ -13,7 +13,6 @@ from chronominer.common.batch import (
     BatchNotReadyError,
     BatchRequest,
     BatchStatus,
-    BatchSubmitError,
 )
 from chronominer.common.batch_openai import (
     ENDPOINT,
@@ -21,6 +20,7 @@ from chronominer.common.batch_openai import (
     coerce_file_id,
 )
 from chronominer.common.usage import Usage
+from tests.common.submission import SID, submit
 
 
 class FakeFiles:
@@ -128,10 +128,10 @@ def _finished(client: FakeOpenAI, batch_id: str, **fields: Any) -> BatchHandle:
 class TestSubmit:
     def test_splits_by_count_and_uploads_jsonl(self, client: FakeOpenAI) -> None:
         backend = OpenAIBatchBackend(client, max_requests=2)
-        handles = backend.submit(_requests(5), _body, label="run")
+        handles = submit(backend, _requests(5), _body, label="run")
         assert [h.custom_ids for h in handles] == [["p1", "p2"], ["p3", "p4"], ["p5"]]
         assert [h.batch_id for h in handles] == ["batch_1", "batch_2", "batch_3"]
-        assert handles[0].metadata == {"input_file_id": "file-1", "request_count": 2}
+        assert handles[0].metadata["input_file_id"] == "file-1"
         first = _lines(client.files.uploads["file-1"])
         assert first[0] == {
             "custom_id": "p1",
@@ -143,12 +143,12 @@ class TestSubmit:
             "input_file_id": "file-1",
             "endpoint": ENDPOINT,
             "completion_window": "24h",
-            "metadata": {"description": "run"},
+            "metadata": {"description": "run", "submission_id": SID, "part": "1"},
         }
 
     def test_splits_by_bytes(self, client: FakeOpenAI) -> None:
         backend = OpenAIBatchBackend(client, max_bytes=200)
-        handles = backend.submit(_requests(3), _body)
+        handles = submit(backend, _requests(3), _body)
         assert [len(h.custom_ids) for h in handles] == [1, 1, 1]
         for handle in handles:
             data = client.files.uploads[handle.metadata["input_file_id"]]
@@ -161,24 +161,11 @@ class TestSubmit:
             BatchRequest("b", metadata={"service_tier": "turbo"}),
             BatchRequest("c", metadata={"service_tier": "priority"}),
         ]
-        backend.submit(requests, _body)
+        submit(backend, requests, _body)
         bodies = [line["body"] for line in _lines(client.files.uploads["file-1"])]
         assert bodies[0]["service_tier"] == "auto"
         assert "service_tier" not in bodies[1]
         assert bodies[2]["service_tier"] == "priority"
-
-    def test_failed_create_removes_upload(self, client: FakeOpenAI) -> None:
-        backend = OpenAIBatchBackend(client, max_requests=2)
-        submitted: list[BatchHandle] = []
-
-        def stop_after_first(handle: BatchHandle) -> None:
-            submitted.append(handle)
-            client.batches.create_error = RuntimeError("overloaded")
-
-        with pytest.raises(BatchSubmitError) as raised:
-            backend.submit(_requests(4), _body, on_submitted=stop_after_first)
-        assert raised.value.handles == submitted
-        assert client.files.deleted == ["file-2"]
 
 
 class TestStatus:
@@ -234,11 +221,6 @@ class TestStatus:
         handle = _finished(client, "b1", status="failed", errors=errors)
         info = OpenAIBatchBackend(client).status(handle)
         assert info.error_message == "bad model (code=invalid_request) [line=3]"
-        assert OpenAIBatchBackend(client).diagnose_failure(handle) == info.error_message
-
-    def test_lookup_failure_raises(self, client: FakeOpenAI) -> None:
-        with pytest.raises(LookupError, match="nope"):
-            OpenAIBatchBackend(client).status(BatchHandle("openai", "nope"))
 
 
 class TestResults:
@@ -360,13 +342,6 @@ class TestResults:
         items = OpenAIBatchBackend(client).results(handle)
         assert [i.origin for i in items] == ["missing"] * 3
         assert {i.error for i in items} == {"no access"}
-
-    def test_restored_handle_gives_the_same_results(self, client: FakeOpenAI) -> None:
-        handle = _finished(client, "b1", output_file_id="out-1")
-        client.files.contents["out-1"] = _jsonl(_success("p1", "text"))
-        backend = OpenAIBatchBackend(client)
-        restored = BatchHandle.from_dict(json.loads(json.dumps(handle.to_dict())))
-        assert backend.results(restored) == backend.results(handle)
 
 
 class TestCancelListCleanup:

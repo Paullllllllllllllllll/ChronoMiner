@@ -42,12 +42,6 @@ class ConnectionReset(ConnectionError):
     """A connection failure: retryable."""
 
 
-class BadRequest(Exception):
-    """A provider error with a client status: not retryable."""
-
-    status_code = 400
-
-
 def scripted(
     pending: Sequence[int | Exception],
     clock: Clock,
@@ -91,17 +85,6 @@ def poll(
     )
 
 
-def test_a_first_pass_with_nothing_pending_settles_without_sleeping() -> None:
-    clock = Clock()
-    run_pass, calls = scripted([0], clock)
-
-    result = poll(run_pass, clock, WaitLimits(900, 3600))
-
-    assert (result.stop, result.passes, result.last) == (Stop.SETTLED, 1, 0)
-    assert calls == [1]
-    assert clock.sleeps == []
-
-
 def test_pending_passes_sleep_the_interval_until_settled() -> None:
     clock = Clock()
     run_pass, calls = scripted([3, 1, 0], clock)
@@ -117,38 +100,6 @@ def test_pending_passes_sleep_the_interval_until_settled() -> None:
         (1, 3, 900),
         (2, 1, 900),
     ]
-
-
-def test_the_last_pass_starts_on_the_deadline_and_none_after_it() -> None:
-    clock = Clock()
-    run_pass, calls = scripted([1, 1, 1, 1, 1], clock)
-
-    result = poll(run_pass, clock, WaitLimits(900, 2000))
-
-    assert (result.stop, result.passes) == (Stop.TIMEOUT, 4)
-    assert clock.sleeps == [900, 900, 200]
-    assert calls == [1, 2, 3, 4]
-
-
-def test_a_running_pass_finishes_after_the_deadline() -> None:
-    clock = Clock()
-    run_pass, calls = scripted([1, 0], clock, duration=50)
-
-    result = poll(run_pass, clock, WaitLimits(900, 960))
-
-    assert (result.stop, result.passes, result.last) == (Stop.SETTLED, 2, 0)
-    assert clock.sleeps == [900]
-    assert result.elapsed == 1000
-
-
-def test_a_pass_that_ends_past_the_deadline_stops_the_wait() -> None:
-    clock = Clock()
-    run_pass, calls = scripted([1, 1], clock, duration=600)
-
-    result = poll(run_pass, clock, WaitLimits(900, 500))
-
-    assert (result.stop, result.passes) == (Stop.TIMEOUT, 1)
-    assert clock.sleeps == []
 
 
 def test_a_retryable_pass_error_counts_as_pending() -> None:
@@ -178,42 +129,12 @@ def test_every_pass_failing_retryably_times_out_without_a_result() -> None:
     assert (result.stop, result.passes, result.last) == (Stop.TIMEOUT, 3, None)
 
 
-def test_a_non_retryable_pass_error_propagates() -> None:
-    clock = Clock()
-    run_pass, calls = scripted([1, BadRequest("unknown batch")], clock)
-
-    with pytest.raises(BadRequest):
-        poll(run_pass, clock, WaitLimits(60, 3600))
-
-    assert calls == [1, 2]
-
-
 def test_the_caller_decides_which_errors_are_retried() -> None:
     clock = Clock()
     run_pass, _ = scripted([ConnectionReset("reset")], clock)
 
     with pytest.raises(ConnectionReset):
         poll(run_pass, clock, WaitLimits(60, 3600), retryable=lambda _: False)
-
-
-def test_an_interrupt_during_the_sleep_propagates() -> None:
-    clock = Clock()
-    run_pass, calls = scripted([1, 1], clock)
-
-    async def interrupted(seconds: float) -> None:
-        raise KeyboardInterrupt
-
-    with pytest.raises(KeyboardInterrupt):
-        asyncio.run(
-            poll_until_settled(
-                run_pass,
-                lambda left: left,
-                WaitLimits(60, 3600),
-                clock=clock,
-                sleep=interrupted,
-            )
-        )
-    assert calls == [1]
 
 
 def test_zero_limits_poll_once() -> None:

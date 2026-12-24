@@ -22,10 +22,6 @@ def _entry(config: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def test_a_part_without_a_schema_goes_inline() -> None:
-    assert goes_inline([_entry({"max_output_tokens": 64})])
-
-
 def test_a_part_with_a_schema_goes_as_a_file() -> None:
     schema = {"type": "object", "properties": {"word": {"type": "string"}}}
     entry = _entry(

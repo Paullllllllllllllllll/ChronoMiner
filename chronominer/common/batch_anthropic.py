@@ -210,15 +210,6 @@ class AnthropicBatchBackend(BatchBackend):
     def _wrap(self, request: BatchRequest, body: dict[str, Any]) -> dict[str, Any]:
         return {"custom_id": request.custom_id, "params": dict(body)}
 
-    def _submit_part(self, entries: list[dict[str, Any]], *, label: str) -> BatchHandle:
-        batch = self.client.messages.batches.create(requests=entries)
-        return BatchHandle(
-            provider=self.provider_name,
-            batch_id=str(batch.id),
-            custom_ids=[str(entry["custom_id"]) for entry in entries],
-            metadata={"request_count": len(entries)},
-        )
-
     def _create_part(
         self,
         part: BatchPart,
