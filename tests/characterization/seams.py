@@ -12,6 +12,7 @@ test.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import importlib
 import pkgutil
@@ -23,18 +24,12 @@ import pytest
 TOOL_PACKAGES: tuple[str, ...] = ("chronominer",)
 
 
-def _is_tool_module(name: str) -> bool:
-    return any(
-        name == package or name.startswith(f"{package}.") for package in TOOL_PACKAGES
-    )
-
-
 @functools.cache
 def load_tool_modules() -> tuple[str, ...]:
-    """Import every module of the tool packages once; return their names.
+    """Import every module of the tool packages once; return all their names.
 
     ``__main__`` modules and modules whose optional dependencies are missing
-    are skipped.
+    are named but not imported.
     """
     names: list[str] = []
     for package_name in TOOL_PACKAGES:
@@ -43,24 +38,18 @@ def load_tool_modules() -> tuple[str, ...]:
         for info in pkgutil.walk_packages(
             package.__path__, prefix=f"{package_name}.", onerror=lambda _name: None
         ):
+            names.append(info.name)
             if info.name.rsplit(".", 1)[-1] == "__main__":
                 continue
-            try:
+            with contextlib.suppress(ImportError):
                 importlib.import_module(info.name)
-            except ImportError:
-                continue
-            names.append(info.name)
     return tuple(names)
 
 
 def tool_modules() -> list[ModuleType]:
     """Return every loaded module of the tool packages."""
-    load_tool_modules()
-    return [
-        module
-        for name, module in list(sys.modules.items())
-        if module is not None and _is_tool_module(name)
-    ]
+    loaded = (sys.modules.get(name) for name in load_tool_modules())
+    return [module for module in loaded if module is not None]
 
 
 def replace(

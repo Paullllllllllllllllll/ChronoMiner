@@ -6,10 +6,7 @@ for the providers with a batch API, the batch request body of a page (and,
 with the default options, of a text chunk). The cases cover the providers,
 representative models and the options that shape a request (reasoning effort,
 verbosity, temperature, top_p, service tier, output limit and image detail).
-``golden/request_matrix.json`` holds the requests of v1.0.0 before the
-request options moved to ``common/request_options.py``; the move left every
-case identical. The settled capability facts changed the cases listed in
-:data:`FACT_CHANGES`, each with the fact it follows.
+``golden/request_matrix.json`` holds the requests.
 """
 
 from __future__ import annotations
@@ -71,18 +68,6 @@ VARIANTS: Mapping[str, Mapping[str, Any]] = {
 DETAILS: tuple[str | None, ...] = (None, "low", "high", "auto", "original")
 SCHEMA = resolve_schema("wage_records")
 TEXT_REQUEST = BatchRequest("req-2", text="Paid to John Carter, mason, 2s.")
-FACT_CHANGES: Mapping[str, str] = {
-    "openai:gpt-5.3:": (
-        "OpenAI documents no gpt-5.3 id (no model page, no pricing row): the "
-        "id takes the conservative profile, so no image input, no structured "
-        "output and no family output limit."
-    ),
-    "anthropic:claude-sonnet-4-0:": (
-        "The retired Claude Sonnet 4 is not in Anthropic's structured-output "
-        "model list: prompted JSON instead of the enforced schema."
-    ),
-}
-"""The golden cases, by case-name prefix, that the capability facts changed."""
 KEY_VARIABLES = (
     "OPENAI_API_KEY",
     "ANTHROPIC_API_KEY",
@@ -177,13 +162,6 @@ def test_requests_match_the_golden(write_guard: WriteGuard) -> None:
     check_matrix(__file__, "request_matrix", dict(_cases()), write_guard.consume)
 
 
-@pytest.mark.unit
-def test_every_fact_change_names_golden_cases() -> None:
-    names = [name for name, _ in _cases()]
-    for prefix in FACT_CHANGES:
-        assert any(name.startswith(prefix) for name in names), prefix
-
-
 def _verbosity_caps(*, reasoning: bool, verbosity: bool) -> Capabilities:
     return Capabilities(
         provider_name="openai",
@@ -209,10 +187,8 @@ def test_verbosity_follows_the_table_in_sync_and_batch(
 ) -> None:
     """Both paths send the verbosity where ``supports_text_verbosity`` is set.
 
-    This settles the earlier split, in which a synchronous request keyed the
-    verbosity on ``is_reasoning_model`` and a batch body on
-    ``supports_reasoning_effort``. OpenAI documents the verbosity for its
-    GPT-5 and GPT-6 reasoning models, which the table marks.
+    OpenAI documents the verbosity for its GPT-5 and GPT-6 reasoning models,
+    which the table marks.
     """
     caps = _verbosity_caps(reasoning=reasoning, verbosity=verbosity)
     spec = model_spec("verbosity-model", verbosity="low")

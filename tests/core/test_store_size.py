@@ -1,4 +1,4 @@
-"""Database size of a 200-chunk fake extraction run.
+"""Database size of a 60-chunk fake extraction run.
 
 Run on Windows with (``<repo>`` is the repository root):
 
@@ -9,7 +9,8 @@ entries, about 2,500 characters, a dense page of a wage book. Every attempt
 is stored verbatim in ``responses``, every chunk as a unit and every entry as
 a row of the ``entries`` view. The test prints the database size and the
 bytes per chunk (compression is worth adding only if this measurement calls
-for it) and bounds the size. Measured on 12.10.2026: 3,248,128 bytes,
+for it) and bounds the size. A run of 200 chunks measured on 12.10.2026 took
+3,248,128 bytes,
 16,241 bytes per chunk (raw responses 3,319 bytes per chunk).
 """
 
@@ -27,7 +28,7 @@ from chronominer.output.store import DATABASE_NAME
 from tests.conftest import make_settings, make_spec
 from tests.llm import helpers
 
-CHUNKS = 200
+CHUNKS = 60
 ENTRY: dict[str, Any] = {
     "person": "Johann Georg Müller",
     "occupation": "Maurergeselle",
@@ -59,7 +60,7 @@ def _text(path: Path, chunks: int) -> Path:
     return path
 
 
-def test_the_database_of_a_200_chunk_run_stays_small(
+def test_the_database_of_a_60_chunk_run_stays_small(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")

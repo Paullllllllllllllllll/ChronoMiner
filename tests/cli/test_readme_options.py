@@ -8,8 +8,6 @@ import sqlite3
 from collections import Counter
 from pathlib import Path
 
-import pytest
-
 from chronominer.common.options import Kind, Option, OptionTable
 from chronominer.output.store import VIEWS, database_path, open_store
 from chronominer.settings import EXAMPLE_SETTINGS_PATH
@@ -275,7 +273,7 @@ def test_readme_view_columns_match_the_store(tmp_path: Path) -> None:
 
 
 DRIFT = [
-    pytest.param(
+    (
         "| `--beside-input` | write outputs beside each input | | no |\n"
         "| `--layout {flat,mirror}` | output folder layout: flat (every output in "
         "the output folder) or mirror (the input folder tree) | flat | yes |",
@@ -283,56 +281,49 @@ DRIFT = [
         "| `--layout {flat,mirror}` | output folder layout: flat (every output in "
         "the output folder) or mirror (the input folder tree) | mirror | yes |",
         "extract: --layout: default",
-        id="changed-default",
     ),
-    pytest.param(
+    (
         "| `--abandon SUBMISSION_ID` | give up an unresolved or submitted "
         "submission: its chunks return to pending and its uploaded files are "
         "deleted; a submitted batch is not cancelled | | no |\n",
         "",
         "batch check: --abandon: 0 README rows",
-        id="missing-row",
     ),
-    pytest.param(
+    (
         "| `--force` | replace files changed outside the tool | | no |",
         "| `--force` | replace files changed outside the tool | | yes |",
         "render: --force: defaults column",
-        id="flipped-defaults-column",
     ),
-    pytest.param(
+    (
         "| `--batch`, `--no-batch` | submit the chunks",
         "| `--batch` | submit the chunks",
         "extract: --no-batch: 0 README rows",
-        id="missing-no-form",
     ),
-    pytest.param(
+    (
         "| `--all` | cancel every unfinished batch of every provider | | no |",
         "| `--all` | cancel every unfinished batch of every provider | | no |\n"
         "| `--bogus` | x | | no |",
         "batch cancel: unknown flag row",
-        id="unknown-flag",
     ),
-    pytest.param(
+    (
         "| `--all` | cancel every unfinished batch of every provider | | no |",
         "| `--all` | cancel all unfinished batches of every provider | | no |",
         "batch cancel: --all: description",
-        id="changed-description",
     ),
-    pytest.param(
+    (
         "| `--grayscale`, `--no-grayscale` |",
         "| `--grayscale`, `--no-grayscale`, `--jpeg-quality N` |",
         "extract: --jpeg-quality: 2 README rows",
-        id="duplicate-flag",
     ),
 ]
 
 
-@pytest.mark.parametrize(("old", "new", "message"), DRIFT)
-def test_table_drift_is_reported(old: str, new: str, message: str) -> None:
+def test_table_drift_is_reported() -> None:
     text = _readme()
-    assert text.count(old) == 1
-    problems = table_drift(text.replace(old, new))
-    assert any(message in problem for problem in problems), problems
+    for old, new, message in DRIFT:
+        assert text.count(old) == 1, message
+        problems = table_drift(text.replace(old, new))
+        assert any(message in problem for problem in problems), problems
 
 
 def test_a_dropped_view_column_is_reported(tmp_path: Path) -> None:

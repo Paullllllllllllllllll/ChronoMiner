@@ -30,22 +30,19 @@ def _names(items: list[SourceItem]) -> list[str]:
 
 @pytest.mark.unit
 class TestTypes:
-    @pytest.mark.parametrize(
-        ("name", "kind"),
-        [
-            ("a.txt", "text"),
-            ("a.MD", "text"),
-            ("a.pdf", "pdf"),
-            ("a.PNG", "image"),
-            ("a.jpeg", "image"),
-            ("a.tif", "image"),
-            ("a.webp", "image"),
-            ("a.docx", None),
-            ("a.json", None),
-        ],
-    )
-    def test_the_suffix_names_the_type(self, name: str, kind: str | None) -> None:
-        assert source_type(Path(name)) == kind
+    def test_the_suffix_names_the_type(self) -> None:
+        kinds = {
+            "a.txt": "text",
+            "a.MD": "text",
+            "a.pdf": "pdf",
+            "a.PNG": "image",
+            "a.jpeg": "image",
+            "a.tif": "image",
+            "a.webp": "image",
+            "a.docx": None,
+            "a.json": None,
+        }
+        assert {name: source_type(Path(name)) for name in kinds} == kinds
 
     def test_an_empty_folder_has_no_items(self, temp_dir: Path) -> None:
         assert discover_items(temp_dir) == []
@@ -158,15 +155,10 @@ SIDECARS = [
 
 @pytest.mark.unit
 class TestSidecars:
-    @pytest.mark.parametrize("name", SIDECARS)
-    def test_tool_files_are_sidecars(self, name: str) -> None:
-        assert is_sidecar(Path(name))
-
-    @pytest.mark.parametrize(
-        "name", ["doc.txt", "context.txt", "output.json", "doc_lines.txt", "p1.png"]
-    )
-    def test_inputs_are_not_sidecars(self, name: str) -> None:
-        assert not is_sidecar(Path(name))
+    def test_tool_files_are_sidecars_and_inputs_are_not(self) -> None:
+        inputs = ["doc.txt", "context.txt", "output.json", "doc_lines.txt", "p1.png"]
+        assert [name for name in SIDECARS if not is_sidecar(Path(name))] == []
+        assert [name for name in inputs if is_sidecar(Path(name))] == []
 
     def test_sidecars_are_never_items(self, temp_dir: Path) -> None:
         _touch(temp_dir, "doc.txt", "doc.png", *SIDECARS)

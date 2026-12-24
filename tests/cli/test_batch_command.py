@@ -99,6 +99,17 @@ class _FakeCheck:
         return self.result
 
 
+@pytest.mark.parametrize("command", [["batch", "check"], ["render"]])
+def test_a_parse_error_writes_one_json_line(
+    command: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert entry.main([*command, "--formats", "docx", "--json"]) == 2
+
+    payload, err = _one_line(capsys)
+    assert "is not one of csv" in err
+    assert payload["dry_run"] is False
+
+
 @pytest.mark.parametrize(
     ("stats", "code"),
     [

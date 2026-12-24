@@ -487,8 +487,8 @@ def test_a_reader_holding_a_transaction_delays_a_unit_write_without_failing(
     async def main() -> float:
         loop = asyncio.get_running_loop()
         options = WriterOptions(
-            busy_timeout=0.2,
-            warn_interval=0.5,
+            busy_timeout=0.05,
+            warn_interval=0.1,
             on_busy=lambda _path, waited: warnings.append(waited),
         )
         async with Store(db, "tool", writer=options) as store:
@@ -497,14 +497,14 @@ def test_a_reader_holding_a_transaction_delays_a_unit_write_without_failing(
             reader = sqlite3.connect(db, isolation_level=None)
             reader.execute("BEGIN")
             reader.execute("SELECT count(*) FROM units").fetchone()
-            loop.call_later(2.0, lambda: (reader.execute("COMMIT"), reader.close()))
+            loop.call_later(0.4, lambda: (reader.execute("COMMIT"), reader.close()))
             started = time.monotonic()
             await store.write_unit(lease, _done(0))
             return time.monotonic() - started
 
     waited = asyncio.run(main())
 
-    assert waited >= 1.5
+    assert waited >= 0.3
     assert warnings
     assert [row["status"] for row in read_rows(db, "units")] == ["done"]
 

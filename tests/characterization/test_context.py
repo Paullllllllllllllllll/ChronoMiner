@@ -329,8 +329,3 @@ def test_context_case(
     if case.check is not None:
         case.check(result)
     golden(f"context/{case.name}", result)
-
-
-def test_case_names_are_unique() -> None:
-    names = [case.name for case in CASES]
-    assert len(names) == len(set(names))

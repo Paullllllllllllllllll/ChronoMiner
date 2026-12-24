@@ -43,16 +43,13 @@ def test_the_schema_folder_is_the_repository_root_folder() -> None:
     assert Path(__file__).resolve().parents[2] / "schemas" == SCHEMAS_DIR
 
 
-@pytest.mark.parametrize(("stem", "name"), sorted(EXAMPLES.items()))
-def test_the_nine_examples_resolve_by_their_name_field(stem: str, name: str) -> None:
-    resolved = resolve_schema(name)
-    assert resolved.name == name
-    assert resolved.path == SCHEMAS_DIR / f"{stem}.json"
-    assert resolved.schema["name"] == name
-    assert resolve_schema(stem).path == resolved.path
-
-
-def test_the_examples_are_listed_by_name() -> None:
+def test_the_nine_examples_resolve_by_name_field_and_are_listed() -> None:
+    for stem, name in EXAMPLES.items():
+        resolved = resolve_schema(name)
+        assert resolved.name == name
+        assert resolved.path == SCHEMAS_DIR / f"{stem}.json"
+        assert resolved.schema["name"] == name
+        assert resolve_schema(stem).path == resolved.path
     assert set(EXAMPLES.values()) <= set(schema_names())
     suggest = OPTIONS["schema"].choice_provider
     assert suggest is not None

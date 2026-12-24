@@ -86,31 +86,20 @@ CHECKED = [
 ]
 
 
-@pytest.mark.parametrize("change", IGNORED)
-def test_the_mode_ignores_files_other_than_the_views(
-    change: Change, golden_case: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    with pytest.raises(AssertionError, match="Golden mismatch"):
-        _check(change)
-
-    monkeypatch.setenv(golden.RENDERED_ONLY_ENV, "1")
-    _check(change)
-
-
-@pytest.mark.parametrize("change", CHECKED)
-def test_the_mode_fails_on_a_changed_view_or_exit_code(
-    change: Change, golden_case: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv(golden.RENDERED_ONLY_ENV, "1")
-    with pytest.raises(AssertionError, match="Golden mismatch"):
-        _check(change)
-
-
-def test_the_mode_passes_an_unchanged_snapshot(
+def test_the_mode_compares_only_the_views_and_the_exit_code(
     golden_case: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    for change in IGNORED:
+        with pytest.raises(AssertionError, match="Golden mismatch"):
+            _check(change)
+
     monkeypatch.setenv(golden.RENDERED_ONLY_ENV, "1")
     golden.check_files(CASE, dict(SNAPSHOT))
+    for change in IGNORED:
+        _check(change)
+    for change in CHECKED:
+        with pytest.raises(AssertionError, match="Golden mismatch"):
+            _check(change)
 
 
 def test_the_view_keeps_rendered_files_and_exit_codes() -> None:

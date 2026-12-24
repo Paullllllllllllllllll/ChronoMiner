@@ -189,16 +189,19 @@ def test_the_heartbeat_renews_at_its_interval_and_stops_cleanly(
                 lease, "page", [PlannedUnit(0)], model="model-a", provider="openai"
             )
             until: list[float] = []
-            keeper = store.heartbeat(interval=0.05)
+            keeper = store.heartbeat(interval=0.02)
             async with keeper:
                 assert keeper.running
                 for _ in range(8):
                     clock.advance(4 * MINUTE)
-                    await asyncio.sleep(0.15)
+                    renewed = keeper.renewals + 2
+                    async with asyncio.timeout(10):
+                        while keeper.renewals < renewed:
+                            await asyncio.sleep(0.005)
                     until.append(store.held_leases()[doc_id].until)
             assert not keeper.running
             renewals = keeper.renewals
-            await asyncio.sleep(0.2)
+            await asyncio.sleep(0.1)
             await store.write_unit(lease, _result(0, "kept alive"))
             return renewals, keeper.renewals, until
 

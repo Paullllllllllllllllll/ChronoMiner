@@ -4,12 +4,10 @@
 
 ```text
 tests/
-├── conftest.py            # hermetic harness and shared fixtures
+├── conftest.py            # installs the harness; shared fixtures and builders
 ├── recording_events.py    # run events recorded for assertions
-├── test_hermetic.py       # tests of the harness itself
 ├── test_logging_setup.py  # logging is configured at run time, not on import
-├── test_example_schemas.py, test_schema_invariants.py
-│                          # the shipped example schemas
+├── test_example_schemas.py  # the shipped example schemas
 ├── test_shipped_classifiers.py  # the shipped example classifiers
 ├── matrix_golden.py       # golden JSON of the request and image matrices
 ├── batch/                 # batch submit, check, finalize, reconcile, cancel
@@ -52,7 +50,8 @@ their golden JSON (`CM_UPDATE_GOLDEN=1` rewrites it).
 
 ## Hermetic Harness
 
-`tests/conftest.py` isolates every test from the machine it runs on. At
+`tests/common/harness.py`, installed by `tests/conftest.py`, isolates every
+test from the machine it runs on. At
 session start it removes every environment variable whose name contains
 `API_KEY`, points `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`,
 `HOMEDRIVE`, `HOMEPATH` and the `XDG_*` variables at a session temp directory,
@@ -71,7 +70,9 @@ setup under `tmp_path`:
 The same fixture blocks connections to any non-loopback address, refuses to
 start ChronoMiner (the `chronominer` program or package, run with `-m` or as a
 script) or a clipboard program as a subprocess, and removes the log handlers a
-test installed. A write guard records every file a test opens for writing; a
+test installed. Outside `tests/common/`, `tests/conftest.py` also lets SQLite
+skip the disk sync of each commit; locks and journals stay as in production.
+A write guard records every file a test opens for writing; a
 write outside the pytest base temp directory fails the test. The
 `write_guard` fixture lets a test consume an expected write, as the golden
 update does.
@@ -134,19 +135,19 @@ and compare everything a run produces with golden files.
 
 | File | Flow |
 | ---- | ---- |
-| `test_smoke.py` | one case per command |
-| `test_sources.py` | text files and folders, images, PDFs, mixed folders, layouts |
+| `test_adapter.py` | the harness itself: arguments, seams, the batch fake |
+| `test_sources.py` | text folders, PDFs, mixed folders, types, page ranges, layouts |
 | `test_chunking.py` | `--chunking auto`, `line-ranges` and `adjust` |
 | `test_line_ranges.py` | `ranges generate` |
 | `test_adjust.py` | `ranges adjust` with scripted boundary answers |
 | `test_providers.py` | provider classes, model options and image messages |
 | `test_response_formats.py` | enforced and prompted JSON |
 | `test_context.py` | text context resolution and context images |
-| `test_outputs.py` | `_output.json` and CSV shapes, a failed chunk |
+| `test_outputs.py` | a text file: `_output.json` and CSV shapes |
 | `test_batch.py` | batch submit and finalize through the fake batch services |
 | `test_cancel.py` | `batch cancel` |
 | `test_repair.py` | `repair`, synchronous and in batches |
-| `test_run_control.py` | resume, force, dry run, JSON line, exit codes |
+| `test_run_control.py` | image folder, resume, force, dry run, JSON line, exit codes, a failed chunk |
 | `test_golden_mode.py` | the normalizer and the golden update modes |
 
 ## Markers

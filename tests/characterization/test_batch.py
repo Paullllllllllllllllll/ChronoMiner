@@ -280,7 +280,17 @@ def test_text_round_trip(
     ]
     schema = load_schema(DEFAULT_SCHEMA)
     output = stages["finalize"].result.output_json(source)
-    assert answers(output) == [example_payload(schema, unit) for unit in CHUNK_UNITS]
+    payloads = [example_payload(schema, unit) for unit in CHUNK_UNITS]
+    assert answers(output) == payloads
+    entries = store_rows(
+        stages["finalize"].result.database,
+        "SELECT chunk_index, record_id, item FROM entries",
+    )
+    assert entries == [
+        (index, entry["record_id"], entry["item"])
+        for index, payload in enumerate(payloads, 1)
+        for entry in payload["entries"]
+    ]
     tracking = metadata_of(output)["batch_tracking"]["tracking"]
     assert [(t["provider"], t["schema_name"]) for t in tracking] == [
         (provider, DEFAULT_SCHEMA)
@@ -316,68 +326,6 @@ def test_pdf_round_trip(
     ]
     assert metadata_of(output)["chunking_method"] == "pages"
     check_case("batch", f"{provider}_pdf", stages, write_guard)
-
-
-def test_openai_answers_follow_the_schema_of_the_nested_body(
-    fake_llm: FakeLLM,
-    fake_batch: FakeBatchService,
-    case_root: Callable[[str], Path],
-) -> None:
-    root = case_root("case")
-    source = ledger(root)
-
-    submitted = submit(fake_llm, fake_batch, root, "openai", source)
-    lines = [
-        json.loads(line)
-        for line in fake_batch.files[next(iter(fake_batch.files))]
-        .decode("utf-8")
-        .splitlines()
-    ]
-    finalized = check(fake_llm, fake_batch, root, "openai")
-
-    assert submitted.result.exit_code == 0, submitted.result.stdout
-    assert finalized.result.exit_code == 0, finalized.result.stdout
-    enforced = [line["body"]["text"]["format"] for line in lines]
-    assert {fmt["type"] for fmt in enforced} == {"json_schema"}
-    assert all("text" not in line for line in lines)
-    schema = enforced[0]["schema"]
-    output = finalized.result.output_json(source)
-    assert answers(output) == [example_payload(schema, unit) for unit in CHUNK_UNITS]
-    assert {"openai.files.content", "openai.files.delete"} <= set(finalized.batch_calls)
-
-
-@pytest.mark.parametrize("provider", PROVIDERS)
-def test_finalization_stores_each_answer_as_text_and_entries(
-    provider: Provider,
-    fake_llm: FakeLLM,
-    fake_batch: FakeBatchService,
-    case_root: Callable[[str], Path],
-) -> None:
-    """Pin the answer text and the parsed entries a finalization stores.
-
-    Each chunk unit keeps the answer as the batch returned it; the entries
-    view holds the entries parsed from it, one row per entry.
-    """
-    root = case_root("case")
-    source = ledger(root)
-
-    submit(fake_llm, fake_batch, root, provider, source)
-    finalized = check(fake_llm, fake_batch, root, provider)
-
-    assert finalized.result.exit_code == 0, finalized.result.console
-    schema = load_schema(DEFAULT_SCHEMA)
-    payloads = [example_payload(schema, unit) for unit in CHUNK_UNITS]
-    database = finalized.result.database
-    contents = store_rows(
-        database, "SELECT content FROM units WHERE kind = 'chunk' ORDER BY idx"
-    )
-    assert [json.loads(content) for (content,) in contents] == payloads
-    entries = store_rows(database, "SELECT chunk_index, record_id, item FROM entries")
-    assert entries == [
-        (index, entry["record_id"], entry["item"])
-        for index, payload in enumerate(payloads, 1)
-        for entry in payload["entries"]
-    ]
 
 
 @pytest.mark.parametrize(

@@ -1,10 +1,10 @@
 """Characterization of the extract command over every input source.
 
-Text files and recursive text folders, image folders, PDFs and mixed folders,
-the ``--type`` override, the flat and mirror output layouts, a page
-range on a PDF and the first and last chunk slices. Each case runs twice in
-fresh roots; both snapshots must match before the run is compared with
-``golden/sources/<case>/``.
+Recursive text folders, PDFs and mixed folders, the ``--type`` override, the
+flat and mirror output layouts, a page range on a PDF and the first and last
+chunk slices; a single text file is ``test_outputs``' case, an image folder
+``test_run_control``'s. Each case runs twice in fresh roots; both snapshots
+must match before the run is compared with ``golden/sources/<case>/``.
 """
 
 from __future__ import annotations
@@ -22,7 +22,6 @@ from tests.characterization.conftest import CaseRoot
 from tests.characterization.fakes import FakeLLM, page_unit, record_unit
 from tests.characterization.inputs import (
     make_image,
-    make_image_folder,
     make_mixed_folder,
     make_scanned_pdf,
     make_text_file,
@@ -66,21 +65,6 @@ def _ok(result: RunResult) -> None:
     assert result.exit_code == 0, result.stdout + result.stderr
 
 
-def test_text_file(
-    fake_llm: FakeLLM, source_case: Callable[[str, Build], RunResult]
-) -> None:
-    def build(root: Path) -> RunResult:
-        ledger = make_text_file(root / "docs" / "ledger.txt", RECORDS)
-        return _extract(fake_llm, root, input=ledger)
-
-    result = source_case("text_file", build)
-
-    _ok(result)
-    ledger = result.root / "docs" / "ledger.txt"
-    assert result.output_json(ledger) in result.created
-    assert _units(result) == [record_unit(i) for i in (0, 3, 6, 9)]
-
-
 def test_text_folder_recursive(
     fake_llm: FakeLLM, source_case: Callable[[str, Build], RunResult]
 ) -> None:
@@ -99,21 +83,6 @@ def test_text_folder_recursive(
     out = result.root / "out"
     assert out / "alpha_output.json" in result.created
     assert out / "beta_output.json" in result.created
-
-
-def test_image_folder(
-    fake_llm: FakeLLM, source_case: Callable[[str, Build], RunResult]
-) -> None:
-    def build(root: Path) -> RunResult:
-        folder = make_image_folder(root / "scans", PAGES)
-        return _extract(fake_llm, root, input=folder)
-
-    result = source_case("image_folder", build)
-
-    _ok(result)
-    assert sorted(_units(result)) == [page_unit(i) for i in range(PAGES)]
-    assert result.summary is not None
-    assert result.summary["items_total"] == PAGES
 
 
 def test_pdf(fake_llm: FakeLLM, source_case: Callable[[str, Build], RunResult]) -> None:

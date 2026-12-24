@@ -497,18 +497,17 @@ FACTS: tuple[tuple[str, dict[str, Any]], ...] = (
 )
 
 
-@pytest.mark.parametrize(
-    ("model", "expected"), FACTS, ids=[f"{m}-{i}" for i, (m, _) in enumerate(FACTS)]
-)
-def test_the_table_holds_the_settled_facts(
-    model: str, expected: dict[str, Any]
-) -> None:
-    caps = resolve_capabilities(model, TABLE)
-    actual = {name: getattr(caps, name) for name in expected}
-    if "extras" in expected:
-        actual["extras"] = dict(caps.extras)
+def test_the_table_holds_the_settled_facts() -> None:
+    wrong = {}
+    for number, (model, expected) in enumerate(FACTS):
+        caps = resolve_capabilities(model, TABLE)
+        actual = {name: getattr(caps, name) for name in expected}
+        if "extras" in expected:
+            actual["extras"] = dict(caps.extras)
+        if actual != expected:
+            wrong[number, model] = (actual, expected)
 
-    assert actual == expected
+    assert wrong == {}
 
 
 def _family(model: str) -> str:
@@ -535,25 +534,23 @@ _DROPPED = {
 }
 
 
-@pytest.mark.parametrize(
-    ("model", "expected"), FACTS, ids=[f"{m}-{i}" for i, (m, _) in enumerate(FACTS)]
-)
-def test_every_fact_comes_from_the_base_or_a_record(
-    model: str, expected: dict[str, Any]
-) -> None:
+def test_every_fact_comes_from_the_base_or_a_record() -> None:
     """A settled value the base lacks is set by a record of capability_facts."""
-    base = resolve_capabilities(model, BASE)
-    family = resolve_capabilities(model, TABLE).family
-    for name, value in expected.items():
-        if name in ("family", "extras") or getattr(base, name) == value:
+    unsourced = []
+    for model, expected in FACTS:
+        base = resolve_capabilities(model, BASE)
+        family = resolve_capabilities(model, TABLE).family
+        if family in _RESHAPED or model in _DROPPED or family == "unknown":
             continue
-        traced = (
-            (family, name) in _FACT_TARGETS
-            or family in _RESHAPED
-            or model in _DROPPED
-            or family == "unknown"
-        )
-        assert traced, f"{model}: {name} has no source record"
+        unsourced += [
+            (model, name)
+            for name, value in expected.items()
+            if name not in ("family", "extras")
+            and getattr(base, name) != value
+            and (family, name) not in _FACT_TARGETS
+        ]
+
+    assert unsourced == []
 
 
 def test_every_record_names_its_source() -> None:
@@ -561,14 +558,18 @@ def test_every_record_names_its_source() -> None:
     assert all(record.source.strip() for record in records)
 
 
-@pytest.mark.parametrize("index", range(len(capability_facts.FACTS)))
-def test_every_fact_record_changes_the_base(index: int) -> None:
+def test_every_fact_record_changes_the_base() -> None:
     """A fact that the base already holds would hide which records matter."""
-    record = capability_facts.FACTS[index]
-    before = apply_facts(BASE_FAMILIES, facts=capability_facts.FACTS[:index])
-    after = apply_facts(BASE_FAMILIES, facts=capability_facts.FACTS[: index + 1])
+    rules = apply_facts(BASE_FAMILIES, facts=())
+    idle = []
+    for record in capability_facts.FACTS:
+        changed = apply_facts(rules, structure=(), facts=(record,))
+        if changed == rules:
+            idle.append(record)
+        rules = changed
 
-    assert before != after, record
+    assert idle == []
+    assert rules == FAMILIES
 
 
 @pytest.mark.parametrize(

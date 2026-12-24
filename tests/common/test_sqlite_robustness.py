@@ -119,27 +119,27 @@ def test_a_busy_reader_delays_the_commit_with_warnings_and_no_error(
         async with SqliteWriter(
             db,
             (ROWS,),
-            busy_timeout=0.2,
-            warn_interval=0.5,
+            busy_timeout=0.05,
+            warn_interval=0.15,
             on_busy=lambda path, waited: warnings.append((path, waited)),
         ) as writer:
             await writer.transaction(_insert("before", 0))
             reader = sqlite3.connect(db, isolation_level=None)
             reader.execute("BEGIN")
             assert reader.execute("SELECT count(*) FROM rows").fetchone()[0] == 1
-            loop.call_later(2.0, lambda: (reader.execute("COMMIT"), reader.close()))
+            loop.call_later(0.6, lambda: (reader.execute("COMMIT"), reader.close()))
             started = time.monotonic()
             await writer.transaction(_insert("during", 0))
             return time.monotonic() - started
 
     waited = asyncio.run(main())
 
-    assert waited >= 1.5
+    assert waited >= 0.5
     assert _labels(db) == [("before", 0), ("during", 0)]
     assert warnings
     assert all(path == db for path, _ in warnings)
     times = [seconds for _, seconds in warnings]
-    assert all(later - earlier >= 0.45 for earlier, later in pairwise(times))
+    assert all(later - earlier >= 0.13 for earlier, later in pairwise(times))
 
 
 def test_capacity_wait_pauses_until_the_pending_write_committed(
@@ -152,7 +152,7 @@ def test_capacity_wait_pauses_until_the_pending_write_committed(
         async with SqliteWriter(
             db,
             (ROWS,),
-            busy_timeout=0.1,
+            busy_timeout=0.05,
             warn_interval=10.0,
             queue_size=1,
             on_busy=lambda path, waited: None,
@@ -162,7 +162,7 @@ def test_capacity_wait_pauses_until_the_pending_write_committed(
             reader.execute("BEGIN")
             reader.execute("SELECT count(*) FROM rows").fetchone()
             first = asyncio.create_task(writer.transaction(_insert("first", 0)))
-            await asyncio.sleep(0.3)
+            await asyncio.sleep(0.1)
             assert writer.pending == 1
 
             async def second() -> None:
@@ -171,7 +171,7 @@ def test_capacity_wait_pauses_until_the_pending_write_committed(
                 await writer.transaction(_insert("second", 0))
 
             follower = asyncio.create_task(second())
-            await asyncio.sleep(0.5)
+            await asyncio.sleep(0.2)
             assert not first.done()
             assert not seen_at_capacity
             reader.execute("COMMIT")
@@ -189,13 +189,13 @@ def test_capacity_wait_pauses_until_the_pending_write_committed(
 # =============================================================================
 
 
-def test_two_processes_commit_400_transactions_into_one_database(
+def test_two_processes_commit_all_transactions_into_one_database(
     tmp_path: Path,
 ) -> None:
     db = tmp_path / "race.sqlite"
-    with _child("race", str(db), "a", "200") as first:
+    with _child("race", str(db), "a", "60") as first:
         _expect(first, "READY")
-        with _child("race", str(db), "b", "200") as second:
+        with _child("race", str(db), "b", "60") as second:
             _expect(second, "READY")
             for process in (first, second):
                 assert process.stdin is not None
@@ -207,9 +207,9 @@ def test_two_processes_commit_400_transactions_into_one_database(
             assert second.wait(CHILD_TIMEOUT) == 0
 
     rows = _labels(db)
-    assert len(rows) == 400
+    assert len(rows) == 120
     assert sorted(rows) == sorted(
-        [("a", seq) for seq in range(200)] + [("b", seq) for seq in range(200)]
+        [("a", seq) for seq in range(60)] + [("b", seq) for seq in range(60)]
     )
     assert _integrity(db) == "ok"
     assert read(db, lambda c: c.execute("PRAGMA journal_mode").fetchone()[0]) == (

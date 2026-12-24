@@ -260,9 +260,9 @@ def _unit_indices(golden: dict[str, Any]) -> tuple[list[int], list[int], list[in
     return done, failed, pending
 
 
-async def _seed_golden(store: Store, golden: dict[str, Any]) -> Any:
+async def _seed_golden(store: Store, name: str, golden: dict[str, Any]) -> Any:
     meta = golden[METADATA_KEY]
-    doc_id = await store.ensure_document("doc")
+    doc_id = await store.ensure_document(name)
     lease = await store.acquire(doc_id)
     assert lease is not None
     done, failed, pending = _unit_indices(golden)
@@ -308,33 +308,24 @@ async def _seed_golden(store: Store, golden: dict[str, Any]) -> Any:
     return lease
 
 
-@pytest.mark.parametrize(
-    "path",
-    _distinct_golden_files(),
-    ids=lambda path: path.relative_to(GOLDEN).as_posix(),
-)
-def test_every_golden_output_renders_back_from_the_store(
-    tmp_path: Path, path: Path
-) -> None:
-    golden = _golden(path)
+def test_every_golden_output_renders_back_from_the_store(tmp_path: Path) -> None:
+    goldens = {path: _golden(path) for path in _distinct_golden_files()}
+    assert len(goldens) > 40
+    assert any("batch_tracking" in data[METADATA_KEY] for data in goldens.values())
+    assert any("image_provenance" in data["records"][0] for data in goldens.values())
 
-    async def main() -> dict[str, Any]:
+    async def main() -> dict[Path, dict[str, Any]]:
+        rendered = {}
         async with open_store(tmp_path) as store:
             await store.begin_run("extract")
-            lease = await _seed_golden(store, golden)
-            return await _render(store, "doc", tmp_path, lease)
+            for number, (path, golden) in enumerate(goldens.items()):
+                name = f"doc{number}"
+                lease = await _seed_golden(store, name, golden)
+                rendered[path] = await _render(store, name, tmp_path, lease)
+        return rendered
 
-    rendered = asyncio.run(main())
-
-    assert _parsed(rendered) == golden
-
-
-def test_the_goldens_hold_cases() -> None:
-    files = _golden_files()
-    assert len(files) > 100
-    assert any(
-        "batch_tracking" in _golden(path)[METADATA_KEY] for path in files
-    ) and any("image_provenance" in _golden(path)["records"][0] for path in files)
+    for path, rendered in asyncio.run(main()).items():
+        assert _parsed(rendered) == goldens[path], path
 
 
 def test_batch_tracking_is_rendered_from_the_submissions(tmp_path: Path) -> None:

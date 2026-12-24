@@ -85,7 +85,7 @@ class TestResizeForDetail:
 
     def test_original_caps_oversized_image(self, openai_config: dict[str, Any]) -> None:
         """'original' caps an oversized scan to max side and pixel limit."""
-        image = Image.new("RGB", (7000, 9000))
+        image = Image.new("L", (7000, 9000))
         result = resize_for_detail(image, "original", openai_config, "openai")
 
         w, h = result.size
@@ -106,7 +106,7 @@ class TestResizeForDetail:
     def test_original_overrides_resize_profile_none(self) -> None:
         """resize_profile='none' does not defeat the 'original' cap."""
         config = {"resize_profile": "none"}
-        image = Image.new("RGB", (7000, 9000))
+        image = Image.new("L", (7000, 9000))
         result = resize_for_detail(image, "original", config, "openai")
 
         w, h = result.size
@@ -116,7 +116,7 @@ class TestResizeForDetail:
     def test_custom_original_caps_from_config(self) -> None:
         """'original' reads original_max_side_px / original_max_pixels overrides."""
         config = {"original_max_side_px": 2000, "original_max_pixels": 1_000_000}
-        image = Image.new("RGB", (7000, 9000))
+        image = Image.new("L", (7000, 9000))
         result = resize_for_detail(image, "original", config, "openai")
 
         w, h = result.size
@@ -157,6 +157,14 @@ class TestResizeHelpers:
     ) -> None:
         """A named algorithm is used; a missing or unknown one gives bilinear."""
         assert resampling_filter(config) == expected
+
+    def test_resize_box_fit_pads_grayscale_canvas(self) -> None:
+        """Box fitting an L-mode image keeps the canvas grayscale."""
+        image = Image.new("L", (2000, 1500), color=128)
+        result = _resize_box_fit(image, {"high_target_box": [768, 1536]})
+
+        assert result.size == (768, 1536)
+        assert result.mode == "L"
 
 
 class TestContentScaleFactor:
@@ -261,6 +269,39 @@ class TestPreprocessImage:
             image = Image.new(mode, (16, 16))
             result = preprocess_image(image, openai_config, "openai")
             assert result.mode == "L"
+
+    def test_google_uses_media_resolution(self) -> None:
+        """Google model type reads the media_resolution config key."""
+        cfg = {
+            "grayscale_conversion": False,
+            "handle_transparency": False,
+            "media_resolution": "low",
+            "low_max_side_px": 256,
+            "high_target_box": [768, 768],
+        }
+        image = Image.new("RGB", (1000, 1000))
+        result = preprocess_image(image, cfg, "google")
+
+        assert max(result.size) <= 256
+
+    @pytest.mark.parametrize("mode", ["I", "I;16"])
+    def test_sixteen_bit_gray_rescaled_not_clipped(
+        self, openai_config: dict[str, Any], mode: str
+    ) -> None:
+        """16-bit scans are scaled to 8 bits instead of clipped to white."""
+        openai_config["resize_profile"] = "none"
+        width = 256
+        image = Image.new(mode, (width, 8))
+        row = [x * 257 for x in range(width)]
+        image.putdata(row * 8)
+
+        result = preprocess_image(image, openai_config, "openai")
+
+        assert result.mode == "L"
+        values = list(result.tobytes())
+        near_white = sum(1 for v in values if v >= 250) / len(values)
+        assert near_white < 0.1
+        assert max(values) - min(values) > 200
 
 
 def _settings(**overrides: Any) -> dict[str, Any]:

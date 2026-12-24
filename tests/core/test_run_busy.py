@@ -5,16 +5,16 @@ Run on Windows with (``<repo>`` is the repository root):
     uv --directory <repo> run pytest tests/core/test_run_busy.py -q
 
 When the first chunk reaches the scripted model, a second thread opens the
-run's database, starts a read transaction and holds it for about 3 s. Under
+run's database, starts a read transaction and holds it for a second. Under
 the rollback journal every commit of the run waits until that read ends. The
 busy timeout and the warning interval are patched short, so the run warns
 while it waits; it must still finish every chunk without a failed unit.
 
 The second test blocks the run's reads. When the item starts, a reader holds
-a transaction for three busy-timeout cycles and another program's write queues
+a transaction for four busy-timeout cycles and another program's write queues
 behind it; a writer waiting to commit refuses new reads, so the item's first
 read is busy for longer than one busy timeout. The busy timeout and warning
-interval keep the production ratio (1 s and 2 s against 30 s and 60 s); the
+interval keep the production ratio (0.3 s and 0.6 s against 30 s and 60 s); the
 read must wait, warn and finish the item without a failed unit.
 """
 
@@ -40,10 +40,10 @@ from tests.llm import helpers
 from tests.recording_events import RecordingEvents
 
 CHUNKS = 10
-HOLD_SECONDS = 3.0
-RATIO_BUSY_TIMEOUT = 1.0
-RATIO_WARN_INTERVAL = 2.0
-QUEUED_HOLD_SECONDS = 3 * RATIO_BUSY_TIMEOUT
+HOLD_SECONDS = 1.0
+RATIO_BUSY_TIMEOUT = 0.3
+RATIO_WARN_INTERVAL = 0.6
+QUEUED_HOLD_SECONDS = 4 * RATIO_BUSY_TIMEOUT
 OTHER_NOTE = "written by another program"
 ANSWER: dict[str, Any] = {
     "contains_no_content_of_requested_type": False,
@@ -65,7 +65,7 @@ def _text(path: Path, chunks: int) -> Path:
 
 
 class Reader(threading.Thread):
-    """Hold a read transaction on *db* for *seconds* once started."""
+    """Hold a read transaction on *db* until *seconds* after ``timed`` is set."""
 
     def __init__(self, db: Path, seconds: float) -> None:
         super().__init__(daemon=True)
@@ -73,6 +73,7 @@ class Reader(threading.Thread):
         self.seconds = seconds
         self.go = threading.Event()
         self.holding = threading.Event()
+        self.timed = threading.Event()
         self.released_at: float | None = None
         self.error: BaseException | None = None
 
@@ -86,6 +87,7 @@ class Reader(threading.Thread):
                 connection.execute("BEGIN")
                 connection.execute("SELECT count(*) FROM units").fetchone()
                 self.holding.set()
+                self.timed.wait(30)
                 time.sleep(self.seconds)
                 connection.execute("COMMIT")
             finally:
@@ -111,6 +113,7 @@ def test_a_reader_holding_a_transaction_delays_but_never_fails_the_run(
         if not reader.go.is_set():
             reader.go.set()
             assert reader.holding.wait(10)
+            reader.timed.set()
         return ANSWER
 
     helpers.install(monkeypatch, [answer])
@@ -133,7 +136,7 @@ def test_a_reader_holding_a_transaction_delays_but_never_fails_the_run(
     busy = [message for message in events.of("warning") if "is busy" in message]
     assert busy, events.of("warning")
     assert all(str(db) in message for message in busy)
-    assert finished - started >= HOLD_SECONDS - 0.5
+    assert finished - started >= HOLD_SECONDS - 0.1
     assert exit_code_for(failed=result.failed) == ExitCode.OK
     assert (result.complete, result.failed) == (1, 0)
     units = read_rows(db, "units", order_by=["idx"])
@@ -202,6 +205,7 @@ class BlockingEvents(RecordingEvents):
             assert time.monotonic() < deadline, "the other write never queued"
             time.sleep(0.01)
         self.blocked_at = time.monotonic()
+        self.reader.timed.set()
 
 
 def test_a_read_behind_a_queued_write_waits_and_the_item_completes(
@@ -230,7 +234,7 @@ def test_a_read_behind_a_queued_write_waits_and_the_item_completes(
 
     assert (events.reader.error, events.writer.error) == (None, None)
     assert events.blocked_at is not None and events.reader.released_at is not None
-    assert finished - events.blocked_at >= QUEUED_HOLD_SECONDS - 0.5
+    assert finished - events.blocked_at >= QUEUED_HOLD_SECONDS - 0.1
     busy = [message for message in events.of("warning") if "is busy" in message]
     assert busy, events.of("warning")
     assert all(str(db) in message for message in busy)

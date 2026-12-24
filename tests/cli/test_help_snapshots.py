@@ -56,9 +56,7 @@ def _help(capsys: pytest.CaptureFixture[str], argv: tuple[str, ...]) -> str:
     return captured.out
 
 
-@pytest.mark.parametrize("name", list(CASES))
 def test_help_matches_the_golden(
-    name: str,
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
     write_guard: WriteGuard,
@@ -67,23 +65,25 @@ def test_help_matches_the_golden(
     monkeypatch.setenv("NO_COLOR", "1")
     monkeypatch.delenv("FORCE_COLOR", raising=False)
     monkeypatch.setattr(ext, "register_args", _no_extension_args)
-    actual = _help(capsys, CASES[name])
-    golden = GOLDEN_DIR / f"{name}.txt"
+    actual = {f"{name}.txt": _help(capsys, argv) for name, argv in CASES.items()}
     if os.environ.get(UPDATE_ENV) == "1":
-        golden.parent.mkdir(parents=True, exist_ok=True)
-        golden.write_text(actual, encoding="utf-8", newline="\n")
+        GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
+        for name, text in actual.items():
+            (GOLDEN_DIR / name).write_text(text, encoding="utf-8", newline="\n")
         write_guard.consume(GOLDEN_DIR.parent)
         return
-    if not golden.is_file():
-        pytest.fail(f"No golden {golden.name}; run with {UPDATE_ENV}=1 to create.")
-    expected = golden.read_bytes().decode("utf-8")
-    if actual != expected:
-        diff = "".join(
-            difflib.unified_diff(
-                expected.splitlines(keepends=True),
-                actual.splitlines(keepends=True),
-                fromfile=f"golden/help/{name}.txt",
-                tofile="help",
-            )
+    expected = {
+        path.name: path.read_bytes().decode("utf-8") for path in GOLDEN_DIR.iterdir()
+    }
+    diff = "".join(
+        line
+        for name in sorted({*actual, *expected})
+        for line in difflib.unified_diff(
+            expected.get(name, "").splitlines(keepends=True),
+            actual.get(name, "").splitlines(keepends=True),
+            fromfile=f"golden/help/{name}",
+            tofile="help",
         )
-        pytest.fail(f"Help of {name!r} changed (set {UPDATE_ENV}=1 to accept):\n{diff}")
+    )
+    if actual != expected:
+        pytest.fail(f"The help changed (set {UPDATE_ENV}=1 to accept):\n{diff}")

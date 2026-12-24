@@ -2,8 +2,7 @@
 
 ``ext.startup`` receives the spec, the settings and the parsed arguments,
 dry runs included; a SettingsError it raises is a configuration error
-(exit 2, one JSON line). The tests need the extract CLI and are skipped
-until it exists.
+(exit 2, one JSON line).
 """
 
 from __future__ import annotations
@@ -15,12 +14,11 @@ from typing import Any
 
 import pytest
 
+from chronominer import __main__ as entry
 from chronominer import ext
+from chronominer.cli import extract as extract_cli
 from chronominer.settings import Settings, SettingsError
 from chronominer.spec import RunSpec
-
-extract_cli = pytest.importorskip("chronominer.cli.extract")
-entry = pytest.importorskip("chronominer.__main__")
 
 
 class _Startup:

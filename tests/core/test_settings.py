@@ -171,76 +171,73 @@ def test_endpoints_and_key_variables(settings_paths: Path) -> None:
         value.api_key_env("custom")
 
 
-@pytest.mark.parametrize(
-    "text",
-    [
-        "unknown: 1\n",
-        "api_keys:\n  mistral: MISTRAL_KEY\n",
-        "endpoints:\n  local:\n    base_url: http://x/\n    api_key_env: K\n"
-        "    model: m\n",
-        "timeouts:\n  read: 5\n",
-        "retry:\n  attempts: 3\n",
-        "concurrency:\n  extraction: 3\n",
-        "concurrency:\n  audio: 3\n",
-        "tools:\n  tesseract_cmd: x\n",
-        "whisper:\n  device: cpu\n",
-        "audio_chunking:\n  mono: true\n",
-        "audio_api:\n  prompt: x\n",
-        "prompt_caching:\n  google: {}\n",
-        "prompt_caching:\n  anthropic:\n    ttl_seconds: 300\n",
-        "prompt_caching:\n  openai:\n    retention: 24h\n",
-        "prompt_caching:\n  openrouter:\n    cache: true\n",
-        "images:\n  max_side_px: 3000\n",
-        "defaults:\n  modle: gpt-5.6-terra\n",
-        "defaults:\n  method: llm\n",
-        "defaults:\n  chunk_size: 3000\n",
-        "schemas_paths: {}\n",
-    ],
-)
-def test_unknown_keys_at_every_level_are_errors(
-    settings_paths: Path, text: str
+UNKNOWN_KEYS = [
+    "unknown: 1\n",
+    "api_keys:\n  mistral: MISTRAL_KEY\n",
+    "endpoints:\n  local:\n    base_url: http://x/\n    api_key_env: K\n    model: m\n",
+    "timeouts:\n  read: 5\n",
+    "retry:\n  attempts: 3\n",
+    "concurrency:\n  extraction: 3\n",
+    "concurrency:\n  audio: 3\n",
+    "tools:\n  tesseract_cmd: x\n",
+    "whisper:\n  device: cpu\n",
+    "audio_chunking:\n  mono: true\n",
+    "audio_api:\n  prompt: x\n",
+    "prompt_caching:\n  google: {}\n",
+    "prompt_caching:\n  anthropic:\n    ttl_seconds: 300\n",
+    "prompt_caching:\n  openai:\n    retention: 24h\n",
+    "prompt_caching:\n  openrouter:\n    cache: true\n",
+    "images:\n  max_side_px: 3000\n",
+    "defaults:\n  modle: gpt-5.6-terra\n",
+    "defaults:\n  method: llm\n",
+    "defaults:\n  chunk_size: 3000\n",
+    "schemas_paths: {}\n",
+]
+INVALID_VALUES = [
+    "timeouts:\n  request: fast\n",
+    "rate_limits:\n  - [10, 0]\n",
+    "rate_limits: []\n",
+    "endpoints:\n  local:\n    base_url: http://x/\n",
+    "retry:\n  max_attempts: 0\n",
+    "retry:\n  page_timeout: soon\n",
+    "concurrency:\n  image_processing: 0\n",
+    "prompt_caching:\n  anthropic:\n    ttl: 2h\n",
+    "logs_dir: 5\n",
+    "images:\n  original_max_side_px: 0\n",
+    "images:\n  original_max_side_px: wide\n",
+    "defaults:\n  dry_run: true\n",
+    "defaults:\n  force: true\n",
+    "defaults:\n  input: x.pdf\n",
+    "defaults:\n  files: [a.txt]\n",
+    "defaults:\n  pages: 1-3\n",
+    "defaults:\n  beside_input: true\n",
+    "defaults:\n  concurrency: 0\n",
+    "defaults:\n  chunk_tokens: -5\n",
+    "defaults:\n  chunking: per-file\n",
+    "defaults:\n  type: mixed\n",
+    "defaults:\n  layout: hash\n",
+    "defaults:\n  response_format: text\n",
+    "defaults:\n  formats: [json]\n",
+    "defaults:\n  formats: [csv, docx]\n",
+    "defaults:\n  output: out\n  beside_input: true\n",
+    "defaults: [model]\n",
+]
+
+
+@pytest.mark.parametrize("texts", [UNKNOWN_KEYS, INVALID_VALUES], ids=["key", "value"])
+def test_unknown_keys_and_invalid_values_are_errors(
+    settings_paths: Path, texts: list[str]
 ) -> None:
-    _write(settings_paths / "settings.yaml", text)
-    with pytest.raises(SettingsError, match="settings.yaml"):
-        load()
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "timeouts:\n  request: fast\n",
-        "rate_limits:\n  - [10, 0]\n",
-        "rate_limits: []\n",
-        "endpoints:\n  local:\n    base_url: http://x/\n",
-        "retry:\n  max_attempts: 0\n",
-        "retry:\n  page_timeout: soon\n",
-        "concurrency:\n  image_processing: 0\n",
-        "prompt_caching:\n  anthropic:\n    ttl: 2h\n",
-        "logs_dir: 5\n",
-        "images:\n  original_max_side_px: 0\n",
-        "images:\n  original_max_side_px: wide\n",
-        "defaults:\n  dry_run: true\n",
-        "defaults:\n  force: true\n",
-        "defaults:\n  input: x.pdf\n",
-        "defaults:\n  files: [a.txt]\n",
-        "defaults:\n  pages: 1-3\n",
-        "defaults:\n  beside_input: true\n",
-        "defaults:\n  concurrency: 0\n",
-        "defaults:\n  chunk_tokens: -5\n",
-        "defaults:\n  chunking: per-file\n",
-        "defaults:\n  type: mixed\n",
-        "defaults:\n  layout: hash\n",
-        "defaults:\n  response_format: text\n",
-        "defaults:\n  formats: [json]\n",
-        "defaults:\n  formats: [csv, docx]\n",
-        "defaults:\n  output: out\n  beside_input: true\n",
-        "defaults: [model]\n",
-    ],
-)
-def test_invalid_values_are_errors(settings_paths: Path, text: str) -> None:
-    _write(settings_paths / "settings.yaml", text)
-    with pytest.raises(SettingsError, match="settings.yaml"):
-        load()
+    accepted = []
+    for text in texts:
+        _write(settings_paths / "settings.yaml", text)
+        try:
+            load()
+        except SettingsError as exc:
+            assert "settings.yaml" in str(exc), text
+        else:
+            accepted.append(text)
+    assert accepted == []
 
 
 @pytest.mark.parametrize(

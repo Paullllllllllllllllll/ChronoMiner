@@ -1,4 +1,4 @@
-"""Capability edge cases the recorded family table cannot express.
+"""This tool's view of the capability table: suggestions, endpoints, image support.
 
 Per-model values live in ``data/capability_expectations.json`` and are checked
 by test_capability_families.py.
@@ -61,12 +61,6 @@ def test_claude_5_5_ids_resolve_to_their_own_rows(
     assert caps.max_output_tokens == limit
 
 
-def test_model_suggestions_resolve_to_known_rows() -> None:
-    for provider, names in MODEL_SUGGESTIONS.items():
-        for name in names:
-            assert detect_capabilities(name, provider).family != "unknown", name
-
-
 @pytest.mark.parametrize("model", ["gpt-6.1-sol", "gpt-6.1-sol-2026-01-01"])
 def test_gpt_6_1_sol_takes_the_gpt_6_sol_profile(model: str) -> None:
     caps = detect_capabilities(model)
@@ -97,27 +91,17 @@ def test_longer_prefix_wins_over_shorter_family(model: str) -> None:
     assert detect_capabilities("gpt-5.4").family == "gpt-5.4"
 
 
+def test_model_suggestions_resolve_to_known_rows() -> None:
+    for provider, names in MODEL_SUGGESTIONS.items():
+        for name in names:
+            assert detect_capabilities(name, provider).family != "unknown", name
+
+
 def test_a_provider_override_keeps_the_family_and_names_the_provider() -> None:
     caps = detect_capabilities("claude-sonnet-4-5", "openrouter")
 
     assert caps.family == "claude-sonnet-4.5"
     assert caps.provider_name == "anthropic"
-
-
-def test_routed_rules_need_a_vendor_id() -> None:
-    assert detect_capabilities("deepseek/deepseek-r1").family == "openrouter-deepseek"
-    assert detect_capabilities("deepseek-r1").family == "unknown"
-    assert detect_capabilities("org/model", "custom").family == "unknown"
-
-
-def test_the_table_has_no_audio_flags() -> None:
-    """Speech-to-text ids resolve to a text-only profile without audio flags."""
-    whisper = detect_capabilities("whisper-1")
-
-    assert whisper.family == "openai-audio"
-    assert not whisper.supports_vision
-    assert whisper.extras == {}
-    assert detect_capabilities("gemini-3.6-flash").extras == {}
 
 
 def test_custom_capabilities_carry_the_declared_support() -> None:

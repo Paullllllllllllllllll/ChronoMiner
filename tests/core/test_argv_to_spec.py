@@ -704,29 +704,23 @@ def test_every_extract_option_has_a_row() -> None:
     assert options == set(OPTIONS.names)
 
 
-@pytest.mark.parametrize("command", list(COMMANDS))
-def test_every_subcommand_has_a_row(command: str) -> None:
-    assert any(row.command == command for row in ROWS)
+@pytest.mark.parametrize("name", list(COMMANDS))
+def test_a_command_line_sets_its_fields(name: str) -> None:
+    command = COMMANDS[name]
+    rows = [row for row in ROWS if row.command == name]
+    assert rows
+    for row in rows:
+        assert row.option in _flags(command, row.argv), row.argv
 
+        resolution = _resolve(command, row.argv, row.defaults)
 
-@pytest.mark.parametrize(
-    "row",
-    ROWS,
-    ids=[f"{row.command}:{row.option}:{' '.join(row.argv)}" for row in ROWS],
-)
-def test_a_command_line_sets_its_fields(row: Row) -> None:
-    command = COMMANDS[row.command]
-    assert row.option in _flags(command, row.argv)
-
-    resolution = _resolve(command, row.argv, row.defaults)
-
-    assert resolution.spec == _with(command.base, row.sets)
-    flagged = {*command.base_fields, *row.sets}
-    expected = {
-        path: row.sources.get(path, FLAG if path in flagged else DEFAULT)
-        for path in resolution.sources
-    }
-    assert dict(resolution.sources) == expected
+        assert resolution.spec == _with(command.base, row.sets), row.argv
+        flagged = {*command.base_fields, *row.sets}
+        expected = {
+            path: row.sources.get(path, FLAG if path in flagged else DEFAULT)
+            for path in resolution.sources
+        }
+        assert dict(resolution.sources) == expected, row.argv
 
 
 def test_extract_with_the_code_defaults() -> None:
@@ -821,14 +815,10 @@ COMMAND_LINES: list[tuple[tuple[str, ...], dict[str, Any]]] = [
 ]
 
 
-@pytest.mark.parametrize(
-    ("argv", "changes"), COMMAND_LINES, ids=[" ".join(c[0]) for c in COMMAND_LINES]
-)
-def test_a_full_command_line_gives_the_written_spec(
-    argv: tuple[str, ...], changes: dict[str, Any]
-) -> None:
-    resolution = _resolve(COMMANDS["extract"], argv, {})
-    assert resolution.spec == _with(CODE_DEFAULTS, changes)
+def test_a_full_command_line_gives_the_written_spec() -> None:
+    for argv, changes in COMMAND_LINES:
+        resolution = _resolve(COMMANDS["extract"], argv, {})
+        assert resolution.spec == _with(CODE_DEFAULTS, changes), argv
 
 
 PRECEDENCE: list[tuple[tuple[str, ...], dict[str, Any], str, Any, Source]] = [
@@ -874,22 +864,16 @@ PRECEDENCE: list[tuple[tuple[str, ...], dict[str, Any], str, Any, Source]] = [
 ]
 
 
-@pytest.mark.parametrize(("argv", "defaults", "path", "value", "source"), PRECEDENCE)
-def test_precedence_of_flag_settings_default_and_code_default(
-    argv: tuple[str, ...],
-    defaults: dict[str, Any],
-    path: str,
-    value: Any,
-    source: Source,
-) -> None:
-    resolution = _resolve(
-        COMMANDS["extract"], (*COMMANDS["extract"].base_argv, *argv), defaults
-    )
-    obj: Any = resolution.spec
-    for name in path.split("."):
-        obj = getattr(obj, name)
-    assert obj == value
-    assert resolution.sources[path] is source
+def test_precedence_of_flag_settings_default_and_code_default() -> None:
+    for argv, defaults, path, value, source in PRECEDENCE:
+        resolution = _resolve(
+            COMMANDS["extract"], (*COMMANDS["extract"].base_argv, *argv), defaults
+        )
+        obj: Any = resolution.spec
+        for name in path.split("."):
+            obj = getattr(obj, name)
+        assert obj == value, (argv, defaults)
+        assert resolution.sources[path] is source, (argv, defaults)
 
 
 def test_extract_takes_the_schema_from_the_settings() -> None:
@@ -982,23 +966,24 @@ def test_an_invalid_combination_exits_2(
     assert "Invalid arguments" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize(
-    "argv",
-    [
-        ("extract", "--input", "x", "--type", "pdfs"),
-        ("extract", "--input", "x", "--chunking", "per-file"),
-        ("extract", "--input", "x", "--output", "o", "--beside-input"),
-        ("extract", "--input", "x", "--formats", "docx"),
-        ("extract", "--input", "x", "--response-format", "text"),
-        ("ranges", "generate", "--input", "x", "--chunk-tokens", "0"),
-        ("ranges", "adjust", "--input", "x", "--context-window", "-1"),
-        ("repair", "--indices", "5-2"),
-        ("batch", "check", "--adopt", "b1", "--abandon", "s1"),
-        ("batch", "cancel", "--all", "--input", "jobs"),
-        ("render", "--formats", "json"),
-    ],
-)
-def test_a_parse_error_exits_2(argv: tuple[str, ...]) -> None:
-    with pytest.raises(UsageError):
-        build_parser().parse_args(list(argv))
-    assert entry.main(list(argv)) == 2
+PARSE_ERRORS: list[tuple[str, ...]] = [
+    ("extract", "--input", "x", "--type", "pdfs"),
+    ("extract", "--input", "x", "--chunking", "per-file"),
+    ("extract", "--input", "x", "--output", "o", "--beside-input"),
+    ("extract", "--input", "x", "--formats", "docx"),
+    ("extract", "--input", "x", "--response-format", "text"),
+    ("ranges", "generate", "--input", "x", "--chunk-tokens", "0"),
+    ("ranges", "adjust", "--input", "x", "--context-window", "-1"),
+    ("repair", "--indices", "5-2"),
+    ("batch", "check", "--adopt", "b1", "--abandon", "s1"),
+    ("batch", "cancel", "--all", "--input", "jobs"),
+    ("render", "--formats", "json"),
+]
+
+
+def test_a_parse_error_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    for argv in PARSE_ERRORS:
+        with pytest.raises(UsageError):
+            build_parser().parse_args(list(argv))
+        assert entry.main(list(argv)) == 2, argv
+        assert capsys.readouterr().err, argv

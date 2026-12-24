@@ -32,6 +32,7 @@ ENTRY = LaunchEntry(
 class TestEnvironment:
     def test_secret_variables(self) -> None:
         assert is_secret_env_var("OPENAI_API_KEY")
+        assert is_secret_env_var("custom_api_key_var")
         assert not is_secret_env_var("SERVICE_TOKEN")
         assert is_secret_env_var("service_token", ("SERVICE_",))
 
@@ -43,6 +44,9 @@ class TestEnvironment:
 
     def test_loopback_classification(self) -> None:
         assert is_loopback_address(("127.0.0.1", 80))
+        assert is_loopback_address(("::1", 80, 0, 0))
+        assert is_loopback_address(("localhost", 80))
+        assert not is_loopback_address(("api.example.org", 443))
         assert is_loopback_address(("::ffff:127.0.0.1", 80, 0, 0))
         assert is_loopback_address("/run/socket")
         assert not is_loopback_address(("192.0.2.1", 443))

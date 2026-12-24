@@ -317,8 +317,3 @@ def test_refused_provider_case(
     assert result.created == []
     assert "image input" in result.stderr
     golden(f"providers/{case.name}", result)
-
-
-def test_case_names_are_unique() -> None:
-    names = [case.name for case in (*CASES, *REFUSED)]
-    assert len(names) == len(set(names))

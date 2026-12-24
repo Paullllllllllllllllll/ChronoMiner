@@ -339,7 +339,6 @@ _SAMPLERS = ("temperature", "top_p")
 _EFFORTS = ("none", "low", "high", "max")
 
 
-@pytest.mark.parametrize("effort", _EFFORTS)
 @pytest.mark.parametrize(
     ("model", "max_output_tokens"),
     [
@@ -353,23 +352,25 @@ _EFFORTS = ("none", "low", "high", "max")
     ],
 )
 def test_anthropic_batch_thinking_matches_the_sync_client(
-    effort: str, model: str, max_output_tokens: int | None
+    model: str, max_output_tokens: int | None
 ) -> None:
-    flags: dict[str, Any] = {"reasoning_effort": effort}
-    if max_output_tokens is not None:
-        flags["max_output_tokens"] = max_output_tokens
-    spec = model_spec("anthropic", model, **flags)
-    kwargs = constructor_kwargs(spec, Settings())
+    for effort in _EFFORTS:
+        flags: dict[str, Any] = {"reasoning_effort": effort}
+        if max_output_tokens is not None:
+            flags["max_output_tokens"] = max_output_tokens
+        spec = model_spec("anthropic", model, **flags)
+        kwargs = constructor_kwargs(spec, Settings())
 
-    body = build_plan(spec, Settings(), schema=SCHEMA.schema).body(REQUEST)
+        body = build_plan(spec, Settings(), schema=SCHEMA.schema).body(REQUEST)
 
-    assert body.get("thinking") == kwargs.get("thinking")
-    assert body.get("output_config", {}).get("effort") == kwargs.get("effort")
-    assert body["max_tokens"] == kwargs["max_tokens"]
-    if "thinking" in body:
-        assert not set(_SAMPLERS) & set(body)
-    else:
-        assert body.get("temperature") == kwargs.get("temperature")
+        assert body.get("thinking") == kwargs.get("thinking"), effort
+        sent = body.get("output_config", {}).get("effort")
+        assert sent == kwargs.get("effort"), effort
+        assert body["max_tokens"] == kwargs["max_tokens"], effort
+        if "thinking" in body:
+            assert not set(_SAMPLERS) & set(body), effort
+        else:
+            assert body.get("temperature") == kwargs.get("temperature"), effort
 
 
 def test_anthropic_batch_thinking_follows_the_effort() -> None:

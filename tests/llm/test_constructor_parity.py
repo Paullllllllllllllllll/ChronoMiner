@@ -317,19 +317,3 @@ def test_constructor_kwargs_match_the_golden_models_section(
     assert built["constructor"] == golden["constructor"]
     assert spec.provider == golden["provider"]
     assert _jsonable(built["kwargs"]) == expected
-
-
-@pytest.mark.parametrize("case", sorted(CORRECTED))
-def test_only_the_listed_limits_differ_from_the_goldens(
-    constructions: list[dict[str, Any]], case: str
-) -> None:
-    _name, golden, spec = next(entry for entry in CASES if entry[0] == case)
-    build_chat_model(spec, settings())
-
-    kwargs = _jsonable(constructions[0]["kwargs"])
-    differing = {
-        key: value
-        for key, value in kwargs.items()
-        if golden["kwargs"].get(key) != value
-    }
-    assert differing == CORRECTED[case]

@@ -206,28 +206,6 @@ def test_pages_beyond_the_last_chunk_skip_the_item_with_a_warning(
             _ok(_extract(fake_llm, root, input=item))
 
 
-def test_second_run_without_flags_resumes(
-    fake_llm: FakeLLM, run_case: Callable[[str, Build], dict[str, Stage]]
-) -> None:
-    spec = SOURCES["text"]
-
-    def build(root: Path) -> dict[str, Stage]:
-        item = spec.make(root)
-        first = _extract(fake_llm, root, input=item)
-        _ok(first)
-        second = _extract(fake_llm, root, input=item)
-        return {
-            "first": stage(first),
-            "second": stage(second, outputs=_outputs(root)),
-        }
-
-    second = run_case("rerun_without_flags_text", build)["second"].result
-
-    _ok(second)
-    assert second.calls == []
-    assert second.created == []
-
-
 @pytest.mark.parametrize("source", list(SOURCES))
 def test_resume_of_a_partial_input(
     source: str,
@@ -310,11 +288,6 @@ def test_json_summary_line(
         assert result.summary is None
 
 
-def _exit_success(llm: FakeLLM, root: Path) -> RunResult:
-    ledger = make_text_file(root / "docs" / "ledger.txt", RECORDS)
-    return _extract(llm, root, input=ledger)
-
-
 def _exit_failed_chunk(llm: FakeLLM, root: Path) -> RunResult:
     llm.script(record_unit(3), always=Reply(permanent_error()))
     ledger = make_text_file(root / "docs" / "ledger.txt", RECORDS)
@@ -338,7 +311,6 @@ def _exit_invalid_choice(llm: FakeLLM, root: Path) -> RunResult:
 @pytest.mark.parametrize(
     ("case", "run", "exit_code"),
     [
-        ("exit_0_success", _exit_success, 0),
         ("exit_1_failed_chunk", _exit_failed_chunk, 1),
         ("exit_2_missing_input", _exit_missing_input, 2),
         ("exit_2_invalid_page_range", _exit_invalid_page_range, 2),
@@ -365,5 +337,10 @@ def test_exit_code(
         assert result.summary["items_total"] == 0
         assert "Invalid arguments" in result.stderr
     else:
-        assert result.summary["items_complete"] == 1 - exit_code
-        assert result.summary["items_failed"] == exit_code
+        assert result.summary["items_complete"] == 0
+        assert result.summary["items_failed"] == 1
+        (output,) = _outputs(result.root)
+        data = json.loads(output.read_text(encoding="utf-8"))
+        assert data["_chronominer_metadata"]["partial"] is True
+        assert data["_chronominer_metadata"]["failed_chunks"] == [2]
+        assert [record["chunk_index"] for record in data["records"]] == [1, 3, 4]

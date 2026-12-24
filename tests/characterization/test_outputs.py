@@ -3,8 +3,7 @@
 The ``_output.json`` shape (``_chronominer_metadata`` and ``records`` with
 ``chunk_index``, ``custom_id``, ``response.output_text`` and ``usage``), the
 generic CSV of the flat and the nested fixture schema (nested objects as
-dotted columns, lists joined), a run without ``--formats csv``, and a
-failed chunk as the output records it. Each
+dotted columns, lists joined) and a run without ``--formats csv``. Each
 case runs twice in fresh roots; both snapshots must match before the run is
 compared with ``golden/outputs/<case>/``.
 """
@@ -23,13 +22,7 @@ import pytest
 from chronominer.common.testing import WriteGuard
 from tests.characterization.adapter import RunResult, run_tool
 from tests.characterization.conftest import CaseRoot
-from tests.characterization.fakes import (
-    USAGE,
-    FakeLLM,
-    Reply,
-    permanent_error,
-    record_unit,
-)
+from tests.characterization.fakes import USAGE, FakeLLM, record_unit
 from tests.characterization.inputs import make_text_file
 from tests.characterization.stages import single_case_runner, stage
 
@@ -106,7 +99,7 @@ def _csv_rows(result: RunResult) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(text)))
 
 
-def test_output_json_shape(
+def test_output_json_and_flat_csv_shape(
     fake_llm: FakeLLM, output_case: Callable[[str, Build], RunResult]
 ) -> None:
     result = output_case("output_json_shape", lambda root: _extract(fake_llm, root))
@@ -126,16 +119,11 @@ def test_output_json_shape(
             "cached_tokens": 0,
             "reasoning_tokens": 0,
         }
-
-
-def test_csv_flat_schema(
-    fake_llm: FakeLLM, output_case: Callable[[str, Build], RunResult]
-) -> None:
-    result = output_case("csv_flat", lambda root: _extract(fake_llm, root))
-
-    assert result.exit_code == 0, result.stdout + result.stderr
+    assert [call["unit"] for call in result.calls] == [
+        record_unit(index) for index in (0, 3, 6, 9)
+    ]
     rows = _csv_rows(result)
-    assert len(rows) == len(_output(result)["records"])
+    assert len(rows) == len(data["records"])
     assert list(rows[0]) == [
         "record_id",
         "item",
@@ -182,25 +170,3 @@ def test_csv_output_disabled(
 
     assert result.exit_code == 0, result.stdout + result.stderr
     assert not any(path.suffix == ".csv" for path in result.created)
-
-
-def test_failed_chunk_in_the_output(
-    fake_llm: FakeLLM, output_case: Callable[[str, Build], RunResult]
-) -> None:
-    def build(root: Path) -> RunResult:
-        fake_llm.script(record_unit(3), always=Reply(permanent_error()))
-        return _extract(fake_llm, root)
-
-    result = output_case("failed_chunk", build)
-
-    assert result.exit_code == 1, result.stdout + result.stderr
-    assert result.summary is not None
-    assert (result.summary["items_complete"], result.summary["items_failed"]) == (
-        0,
-        1,
-    )
-    data = _output(result)
-    metadata = data["_chronominer_metadata"]
-    assert metadata.get("partial") is True
-    assert metadata.get("failed_chunks") == [2]
-    assert [record["chunk_index"] for record in data["records"]] == [1, 3, 4]

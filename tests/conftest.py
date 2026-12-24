@@ -1,93 +1,41 @@
-"""Pytest fixtures and configuration for ChronoMiner tests.
+"""Fixtures and builders of the ChronoMiner tests.
 
-The session is hermetic. ``pytest_configure`` strips provider keys from the
-environment, points the home directories at a temp dir and seeds a private
-tiktoken cache. The autouse ``_hermetic`` fixture then redirects every
-per-user path into the test's temp area (home, temp dir, the default
-settings file and the logs folder of ``chronominer.settings``), so no real
-``config/settings.yaml`` is ever read. The fixture blocks non-loopback
-connections, launches of the tool itself and of clipboard programs, fails
-any test that writes outside the pytest base temp directory, and removes the
-log handlers a test installed.
+``tests/common/harness.py`` isolates the session and every test; the autouse
+``_hermetic`` fixture installs it.
 """
 
 from __future__ import annotations
 
 import dataclasses
 import importlib
-import logging
-import os
-import shutil
-import socket
-import subprocess
-import sys
-import tempfile
 from collections.abc import Generator, Iterator
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
 
 import pytest
 
-from chronominer.common import testing
-from chronominer.common.testing import (
-    XDG_VARS,
-    LaunchEntry,
-    WriteGuard,
-    home_env,
-    is_loopback_address,
-    is_secret_env_var,
-    reuse_ssl_contexts,
-)
+from chronominer.common.testing import WriteGuard
 from chronominer.settings import Settings
 from chronominer.spec import RunSpec, resolve_spec
+from tests.common.harness import Harness, commit_without_the_disk
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+HARNESS = Harness("chronominer", seed_tiktoken=True)
 
-LAUNCH_ENTRY = LaunchEntry(
-    programs=("chronominer",),
-    scripts=("chronominer/__main__.py",),
-    modules=("chronominer",),
-)
 
 DEFAULT_TEST_SCHEMA = "WageRecords"
 """The schema of :func:`make_spec` unless a test names another."""
 
-_SESSION_ENV_BACKUP: dict[str, str | None] = {}
 
 __all__ = [
-    "CLIPBOARD_PROGRAMS",
+    "HARNESS",
     "DEFAULT_TEST_SCHEMA",
     "PROJECT_ROOT",
-    "ClipboardLaunchRefusedError",
-    "NetworkBlockedError",
-    "ToolLaunchRefusedError",
     "WriteGuard",
-    "home_env",
-    "is_loopback_address",
-    "is_secret_env_var",
-    "launches_clipboard",
-    "launches_tool",
     "make_job",
     "make_settings",
     "make_spec",
 ]
-
-
-class NetworkBlockedError(RuntimeError):
-    """Raised when a test connects to a non-loopback address."""
-
-
-class ToolLaunchRefusedError(RuntimeError):
-    """Raised when a test launches a ChronoMiner entry point."""
-
-
-class ClipboardLaunchRefusedError(RuntimeError):
-    """Raised when a test starts a clipboard program."""
-
-
-CLIPBOARD_PROGRAMS = frozenset({"clip", "pbcopy", "xclip", "xsel", "wl-copy"})
-"""Programs that would overwrite the user's clipboard."""
 
 
 def make_spec(input_path: Path | str = "doc.pdf", **flags: Any) -> RunSpec:
@@ -133,189 +81,15 @@ def make_job(
     )
 
 
-def _session_dir(config: pytest.Config, name: str) -> Path:
-    factory: pytest.TempPathFactory | None = getattr(config, "_tmp_path_factory", None)
-    if factory is not None:
-        return factory.mktemp(name)
-    return Path(tempfile.mkdtemp(prefix=f"chronominer-{name}-"))
-
-
-def _set_session_env(name: str, value: str | None) -> None:
-    _SESSION_ENV_BACKUP.setdefault(name, os.environ.get(name))
-    if value is None:
-        os.environ.pop(name, None)
-    else:
-        os.environ[name] = value
-
-
-def _tiktoken_sources() -> list[Path]:
-    """Return the existing tiktoken cache directories of the real profile."""
-    candidates = [
-        os.environ.get("TIKTOKEN_CACHE_DIR"),
-        os.environ.get("DATA_GYM_CACHE_DIR"),
-        os.path.join(tempfile.gettempdir(), "data-gym-cache"),
-    ]
-    return [Path(c) for c in candidates if c and Path(c).is_dir()]
-
-
-def _seed_tiktoken_cache(config: pytest.Config) -> None:
-    """Copy the cached encodings into a session dir; never download them."""
-    cache = _session_dir(config, "tiktoken-cache")
-    for source in _tiktoken_sources():
-        for entry in source.iterdir():
-            target = cache / entry.name
-            if entry.is_file() and not target.exists():
-                shutil.copyfile(entry, target)
-    _set_session_env("TIKTOKEN_CACHE_DIR", str(cache))
-    _set_session_env("DATA_GYM_CACHE_DIR", None)
-
-
 @pytest.hookimpl(trylast=True)
 def pytest_configure(config: pytest.Config) -> None:
-    """Drop key and heartbeat variables, redirect the homes, seed tiktoken."""
-    for name in [name for name in os.environ if is_secret_env_var(name)]:
-        _set_session_env(name, None)
-    _set_session_env("CHRONO_HEARTBEAT_FILE", None)
-    _seed_tiktoken_cache(config)
-    session_home = _session_dir(config, "session-home")
-    env = home_env(session_home)
-    xdg_names = {*XDG_VARS, *(n for n in os.environ if n.startswith("XDG_"))}
-    env.update(dict.fromkeys(xdg_names, str(session_home)))
-    for name, value in env.items():
-        _set_session_env(name, value)
-    reuse_ssl_contexts()
-    _install_write_guard()
+    """Isolate the session from the machine it runs on."""
+    HARNESS.configure(config)
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
     """Restore the environment changed in ``pytest_configure``."""
-    for name, value in _SESSION_ENV_BACKUP.items():
-        if value is None:
-            os.environ.pop(name, None)
-        else:
-            os.environ[name] = value
-    _SESSION_ENV_BACKUP.clear()
-
-
-_WRITE_GUARD = WriteGuard()
-_WRITE_GUARD_INSTALLED = False
-
-
-def _install_write_guard() -> None:
-    global _WRITE_GUARD_INSTALLED
-    if not _WRITE_GUARD_INSTALLED:
-        sys.addaudithook(_WRITE_GUARD.audit)
-        _WRITE_GUARD_INSTALLED = True
-
-
-def launches_tool(args: Any, executable: Any = None) -> bool:
-    """Return True when a Popen argv would start a ChronoMiner entry point."""
-    return testing.launches_entry(args, executable, LAUNCH_ENTRY)
-
-
-def _program_name(program: Any) -> str:
-    """Return the lower-case file name of *program* without ``.exe``."""
-    name = Path(os.fsdecode(program)).name.lower()
-    return name.removesuffix(".exe")
-
-
-def launches_clipboard(args: Any, executable: Any = None) -> bool:
-    """Return True when a Popen argv would start a clipboard program."""
-    if isinstance(args, str | bytes | os.PathLike):
-        words = os.fsdecode(args).split()
-        first: Any = words[0].strip("\"'") if words else ""
-    else:
-        first = next(iter(args), "")
-    programs = [first] if executable is None else [first, executable]
-    return any(_program_name(program) in CLIPBOARD_PROGRAMS for program in programs)
-
-
-def _guard_network_and_launches(monkeypatch: pytest.MonkeyPatch) -> None:
-    real_connect = socket.socket.connect
-    real_connect_ex = socket.socket.connect_ex
-    real_getaddrinfo = socket.getaddrinfo
-    real_popen_init = subprocess.Popen.__init__
-
-    def getaddrinfo(host: Any, port: Any, *a: Any, **kw: Any) -> Any:
-        # asyncio's Windows proactor loop connects through ConnectEx, which
-        # bypasses socket.connect; every connection still resolves its host here.
-        name = host.decode() if isinstance(host, bytes) else host
-        if name not in (None, "localhost") and not is_loopback_address((name, 0)):
-            raise NetworkBlockedError(f"Network access blocked in tests: {host}")
-        return real_getaddrinfo(host, port, *a, **kw)
-
-    def connect(sock: socket.socket, address: Any) -> None:
-        if not is_loopback_address(address):
-            raise NetworkBlockedError(f"Network access blocked in tests: {address}")
-        real_connect(sock, address)
-
-    def connect_ex(sock: socket.socket, address: Any) -> int:
-        if not is_loopback_address(address):
-            raise NetworkBlockedError(f"Network access blocked in tests: {address}")
-        return real_connect_ex(sock, address)
-
-    def popen_init(self: subprocess.Popen[Any], args: Any, *a: Any, **kw: Any) -> None:
-        executable = kw.get("executable", a[1] if len(a) > 1 else None)
-        if launches_tool(args, executable):
-            raise ToolLaunchRefusedError(
-                f"Tests must not launch ChronoMiner as a subprocess: {args!r}"
-            )
-        if launches_clipboard(args, executable):
-            raise ClipboardLaunchRefusedError(
-                f"Tests must not start a clipboard program: {args!r}"
-            )
-        real_popen_init(self, args, *a, **kw)
-
-    monkeypatch.setattr(socket.socket, "connect", connect)
-    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
-    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
-    monkeypatch.setattr(subprocess.Popen, "__init__", popen_init)
-
-
-_LOGGER_NAMES = ("", "chronominer")
-
-LoggerState = dict[str, tuple[list[logging.Handler], int]]
-
-
-def _all_loggers() -> dict[str, logging.Logger]:
-    loggers = {
-        name: logger
-        for name, logger in logging.Logger.manager.loggerDict.items()
-        if isinstance(logger, logging.Logger)
-    }
-    for name in _LOGGER_NAMES:
-        loggers[name] = logging.getLogger(name)
-    return loggers
-
-
-def _logger_state() -> LoggerState:
-    return {
-        name: (list(logger.handlers), logger.level)
-        for name, logger in _all_loggers().items()
-    }
-
-
-def _restore_loggers(state: LoggerState) -> None:
-    """Close and drop the handlers a test added; reset the base levels.
-
-    Pytest's own capture handlers are swapped per test phase and left alone.
-    An open log file would block the removal of the temp dir on Windows.
-    """
-    for name, logger in _all_loggers().items():
-        handlers, level = state.get(name, ([], logger.level))
-        for handler in list(logger.handlers):
-            if handler in handlers or type(handler).__module__.startswith("_pytest"):
-                continue
-            logger.removeHandler(handler)
-            handler.close()
-        if name in _LOGGER_NAMES:
-            logger.setLevel(level)
-
-
-@pytest.fixture(autouse=True, scope="session")
-def _ensure_repo_on_syspath() -> None:
-    if str(PROJECT_ROOT) not in sys.path:
-        sys.path.insert(0, str(PROJECT_ROOT))
+    HARNESS.unconfigure()
 
 
 @pytest.fixture(autouse=True)
@@ -324,42 +98,20 @@ def _hermetic(
     tmp_path_factory: pytest.TempPathFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[WriteGuard]:
-    """Redirect per-user paths, settings and logs."""
-    import chronominer.settings as settings_module
+    """Isolate the test and fail it when it writes outside the temp folder."""
+    with HARNESS.isolate(
+        tmp_path, tmp_path_factory.getbasetemp(), monkeypatch
+    ) as guard:
+        yield guard
 
-    home = tmp_path / "home"
-    home.mkdir()
-    for name, value in home_env(home).items():
-        monkeypatch.setenv(name, value)
-    for name in XDG_VARS:
-        monkeypatch.setenv(name, str(home))
-    for name in ("TEMP", "TMP", "TMPDIR"):
-        monkeypatch.setenv(name, str(home))
-    monkeypatch.setattr(tempfile, "tempdir", str(home))
 
-    monkeypatch.setattr(
-        settings_module,
-        "DEFAULT_SETTINGS_PATH",
-        tmp_path / "config" / "settings.yaml",
-    )
-    monkeypatch.setattr(settings_module, "DEFAULT_LOGS_DIR", tmp_path / "logs")
-
-    _guard_network_and_launches(monkeypatch)
-
-    logger_state = _logger_state()
-
-    _WRITE_GUARD.start([tmp_path_factory.getbasetemp()])
-    try:
-        yield _WRITE_GUARD
-    finally:
-        leaked = _WRITE_GUARD.stop()
-        _restore_loggers(logger_state)
-    if leaked:
-        listing = "\n  ".join(leaked)
-        pytest.fail(
-            f"Test wrote outside the pytest temp directory:\n  {listing}",
-            pytrace=False,
-        )
+@pytest.fixture(autouse=True)
+def _fast_commits(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Skip the disk in commits; ``tests/common`` tests the real settings."""
+    if "common" not in request.path.parts:
+        commit_without_the_disk(monkeypatch)
 
 
 @pytest.fixture
@@ -374,10 +126,3 @@ def temp_dir(tmp_path: Path) -> Generator[Path]:
     out_dir = tmp_path / "temp_dir"
     out_dir.mkdir()
     yield out_dir
-
-
-@pytest.fixture
-def mock_env_with_openai_key() -> Generator[None]:
-    """Mock environment with OpenAI API key set."""
-    with patch.dict(os.environ, {"OPENAI_API_KEY": "sk-test-key-12345"}):
-        yield

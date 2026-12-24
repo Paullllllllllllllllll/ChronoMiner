@@ -226,34 +226,34 @@ def test_missing_input_is_an_error() -> None:
         resolve_ranges_adjust({"schema": "s"})
 
 
-@pytest.mark.parametrize(
-    "argv",
-    [
-        ["--input", "x", *SCHEMA, "--formats", "txt"],
-        ["--input", "x", *SCHEMA, "--formats", "json"],
-        ["--input", "x", *SCHEMA, "--temperature", "2.5"],
-        ["--input", "x", *SCHEMA, "--top-p", "nan"],
-        ["--input", "x", *SCHEMA, "--jpeg-quality", "0"],
-        ["--input", "x", *SCHEMA, "--dpi", "-3"],
-        ["--input", "x", *SCHEMA, "--pages", "0"],
-        ["--input", "x", *SCHEMA, "--pages", "7-3"],
-        ["--input", "x", *SCHEMA, "--type", "mixed"],
-        ["--input", "x", *SCHEMA, "--chunking", "auto-adjust"],
-        ["--input", "x", *SCHEMA, "--chunk-tokens", "0"],
-        ["--input", "x", *SCHEMA, "--context-window", "0"],
-        ["--input", "x", *SCHEMA, "--verbosity", "concise"],
-        ["--input", "x", *SCHEMA, "--layout", "hash"],
-        ["--input", "x", *SCHEMA, "--method", "llm"],
-        ["--input", "x", *SCHEMA, "--input-type", "pdf"],
-        ["--input", "x", *SCHEMA, "--type", "image"],
-        ["--input", "x", *SCHEMA, "--all", "--select", "1"],
-        ["--input", "x", *SCHEMA, "--select", "1", "--files", "a.txt"],
-    ],
-)
-def test_invalid_arguments_exit_with_status_2(argv: list[str]) -> None:
-    with pytest.raises(SystemExit) as info:
-        parse(argv)
-    assert info.value.code == 2
+INVALID_ARGUMENTS = [
+    ["--formats", "txt"],
+    ["--formats", "json"],
+    ["--temperature", "2.5"],
+    ["--top-p", "nan"],
+    ["--jpeg-quality", "0"],
+    ["--dpi", "-3"],
+    ["--pages", "0"],
+    ["--pages", "7-3"],
+    ["--type", "image"],
+    ["--chunking", "auto-adjust"],
+    ["--chunk-tokens", "0"],
+    ["--context-window", "0"],
+    ["--verbosity", "concise"],
+    ["--layout", "hash"],
+    ["--all", "--select", "1"],
+    ["--select", "1", "--files", "a.txt"],
+]
+
+
+def test_invalid_arguments_exit_with_status_2() -> None:
+    accepted = []
+    for argv in INVALID_ARGUMENTS:
+        with pytest.raises(SystemExit) as info:
+            parse(["--input", "x", *SCHEMA, *argv])
+            accepted.append(argv)
+        assert info.value.code == 2, argv
+    assert accepted == []
 
 
 @pytest.mark.parametrize(
