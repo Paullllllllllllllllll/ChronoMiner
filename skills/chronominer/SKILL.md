@@ -23,7 +23,7 @@ uv --directory <clone> run chronominer <command> [options]
 ## Running a job
 
 1. **Check access.** Done when the key variable of the model's provider is set
-   (README, Providers and Response Formats) and you know whether the job runs
+   (README, Installation) and you know whether the job runs
    synchronously or as a batch. `--batch` runs on OpenAI, Anthropic and Google;
    OpenRouter and custom endpoints have no batch API (exit 2).
 2. **Dry run.** Add `--dry-run --json` to the intended command. Done when it exits 0,

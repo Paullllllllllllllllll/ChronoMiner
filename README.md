@@ -447,14 +447,14 @@ run counts the units it would ask about and reuse, and adds `targets` (each
 document's `name`, `document`, `state`, `reason`, `units_asked` and `units_reused`)
 and `spec`.
 
-When the environment variable `CHRONO_HEARTBEAT_FILE` names a file, `extract` and
-`batch check --wait` also write their progress there as one JSON object for a job
-launcher: `units_done` of `units_total` `unit_label`, `eta_seconds` and `updated_at`
-(ISO 8601, UTC). An extraction counts the current item's chunks and names the item's
-position (`chunks processed, item 3/12`); its ETA, from the chunk rate, is given only
-during the last item and is null otherwise. A wait counts the submissions finished of
-those it has seen (`batches`) before each sleep. The file is replaced at most every 15
-seconds, and a write that fails is skipped without affecting the run.
+When the environment variable `CHRONO_HEARTBEAT_FILE` names a file, `extract` and `batch
+check --wait` also write their progress there as one JSON object for a job launcher:
+`units_done` of `units_total` `unit_label`, `eta_seconds` and `updated_at` (ISO 8601,
+UTC). An extraction counts the chunks of the open items and names the position of the
+item opened last (`chunks processed, item 3/12`); its ETA, from the chunk rate, is given
+only during the last item and is null otherwise. A wait counts the submissions finished
+of those it has seen (`batches`) before each sleep. The file is replaced at most every
+15 seconds, and a write that fails is skipped without affecting the run.
 
 ## Guided UI
 
@@ -655,21 +655,20 @@ output, so a run on images or PDFs stops at planning.
 
 Synchronous calls and batch bodies send the same OpenAI options. The service tier
 reaches OpenAI only (synchronous calls send it to reasoning models only), and `flex`
-only the models OpenAI lists for Flex processing (GPT-6 and 6.1 but not 6.2, GPT-5.6,
-5.5, 5.4, 5.2, 5.1 and 5 with the listed mini, nano and pro variants, o3, o4-mini);
-other models get no tier, with one warning per run. An effort a model does not
-document becomes the next level it does, or its highest, with one warning per run:
-for example `none` and
-`minimal` become `low` on gpt-6-astra, gpt-6.1-sol, gpt-6.2-sol, gpt-6.2-astra and
-gpt-6.3-astra, and Gemini `minimal` becomes `low` on Gemini 3.1 Pro and 3.7/3.8 Flash. The
-verbosity reaches the GPT-5 and GPT-6 reasoning models only; the chat-latest models
-are not reasoning models. A set
-`prompt_cache_retention` goes to the models documented for extended retention, and
-GPT-5.6 and later get `prompt_cache_options` with a `30m` TTL instead, in synchronous
-and batch requests alike; other models get neither. Unset image options take the
-preset of the model's family (OpenRouter models that of the family their name
-names, Claude, Gemini or OpenAI; other OpenRouter models the custom preset); every
-family sends colour JPEG at quality 95:
+only the models OpenAI lists for Flex processing (GPT-6 and 6.1 but none from 6.2 on,
+GPT-5.6, 5.5, 5.4, 5.2, 5.1 and 5 with the listed mini, nano and pro variants, o3,
+o4-mini); other models get no tier, with one warning per run. An effort a model does not
+document becomes the next level it does, or its highest, with one warning per run: for
+example `none` and `minimal` become `low` on gpt-6-astra, gpt-6.1-sol, gpt-6.2-sol,
+gpt-6.2-astra and gpt-6.3-astra, and Gemini `minimal` becomes `low` on Gemini 3.1 Pro
+and 3.7/3.8 Flash. The verbosity reaches the GPT-5 and GPT-6 reasoning models only; the
+chat-latest models are not reasoning models. A set `prompt_cache_retention` goes to the
+models documented for extended retention, and GPT-5.6 and later get
+`prompt_cache_options` with a `30m` TTL instead, in synchronous and batch requests
+alike; other models get neither. Unset image options take the preset of the model's
+family (OpenRouter models that of the family their name names, Claude, Gemini or OpenAI;
+other OpenRouter models the custom preset); every family sends colour JPEG at quality
+95:
 
 | Family | `--dpi` | `--image-detail` | Format | JPEG quality | Grayscale |
 | --- | --- | --- | --- | --- | --- |
@@ -1149,6 +1148,8 @@ chronominer/
   settings.py   typed settings: machine values and the defaults block
   run.py        core: discover, plan, run
   events.py     run events reported to the front ends
+  pool.py       worker pools and the request slots of an item
+  stopping.py   the record of a run a provider stopped
   ext.py        extension seam with pass-through defaults
   providers.py  provider names and inference from model names
   discovery.py  input discovery, sidecar rules, type detection, output paths
@@ -1167,17 +1168,35 @@ classifiers/    example classifiers
 ```
 
 The core imports nothing from `cli/` or `ui/`; it never prints, prompts or exits and
-reports through run events. `common/` holds the tool-agnostic modules shared with
-AutoExcerpter and ChronoTranscriber, vendored byte-identically: `common/MANIFEST.json`
-pins each file by its SHA-256. Their tests in `tests/common/` are the same in every tool
-apart from the package name, pinned by a manifest of their own, and
-`tests/common/test_manifest.py` fails when a copy of either drifts. ChronoMiner passes its own values to them: its image presets are
-`IMAGE_PRESETS` in `spec.py`, its request rules `RULES` in `llm/options.py`, its
-shared option rows come from `common/standard_options.py` and its settings blocks
-from `common/settings_schema.py`. `ext.py` holds the extension hooks (extra
-arguments, settings blocks, wizard steps, a startup hook, consent to batch
-submission, the key variables of plan-time checks, client options and an attempt
-context around every model call); its defaults pass everything through.
+reports through run events. `ext.py` holds the extension hooks (extra arguments,
+settings blocks, wizard steps, a startup hook, consent to batch submission, the key
+variables of plan-time checks, client options and an attempt context around every model
+call); its defaults pass everything through. Besides the shared option rows and settings
+blocks, ChronoMiner has its own image presets, `IMAGE_PRESETS` in `spec.py`, and
+request rules, `RULES` in `llm/options.py`.
+
+### Shared modules
+
+AutoExcerpter, ChronoMiner and ChronoTranscriber share the tool-agnostic modules in
+`common/`. Each tool holds its own copy, and the copies are byte-identical, so a tool
+installs without the other two. The modules cover:
+
+- options and input: option tables and the option rows every tool declares, the settings
+  loader and the shared settings blocks, the wizard, input discovery, item and page
+  selection;
+- model calls: the model capability table, image presets and page images, request
+  builders per provider, structured answers, retries, rate limits, HTTP timeouts and the
+  capture of requests and responses;
+- runs: the request slots of open items, the SQLite store, the batch backends of OpenAI,
+  Anthropic and Google with the reconciliation of unresolved submissions, interrupts, the
+  heartbeat file, exit codes and the JSON summary;
+- classification: classifier files, decision models and the store of their answers.
+
+`common/MANIFEST.json` pins each module by its SHA-256. The tests of the modules, in
+`tests/common/`, are the same in every tool apart from the package name and have a
+manifest of their own. `tests/common/test_manifest.py` fails when a file differs from its
+manifest. A change to either folder is therefore made in all three tools, together with
+the manifests.
 
 ## Development
 

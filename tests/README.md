@@ -9,15 +9,14 @@ tests/
 ├── test_logging_setup.py  # logging is configured at run time, not on import
 ├── test_example_schemas.py  # the shipped example schemas
 ├── test_shipped_classifiers.py  # the shipped example classifiers
+├── test_pool.py           # the worker pools and item request slots
 ├── matrix_golden.py       # golden JSON of the request and image matrices
 ├── batch/                 # batch submit, check, finalize, reconcile, cancel
 │                          # and repair on the store, over fake batch APIs
 ├── classify/              # the classify commands over a fake decision API,
 │                          # reuse, refusals and the entry staleness triggers
 ├── cli/                   # the console script: help goldens, commands, warnings
-├── common/                # chronominer/common/: hash check, store, batch
-│                          # backends, images, retries, options, wizard;
-│                          # the same files in every sibling tool
+├── common/                # shared tests and harness (see Shared Tests)
 ├── core/                  # plan and run, spec, argv to spec, settings, events,
 │                          # schema resolution, discovery, extension seam
 ├── extract/               # chunks, page sources, image settings, requests,
@@ -50,32 +49,32 @@ their golden JSON (`CM_UPDATE_GOLDEN=1` rewrites it).
 
 ## Hermetic Harness
 
-`tests/common/harness.py`, installed by `tests/conftest.py`, isolates every
-test from the machine it runs on. At
-session start it removes every environment variable whose name contains
-`API_KEY`, points `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`,
-`HOMEDRIVE`, `HOMEPATH` and the `XDG_*` variables at a session temp directory,
-and seeds a session tiktoken cache from the local one, so encodings are never
-downloaded.
+`tests/common/harness.py`, installed by `tests/conftest.py`, isolates every test from the
+machine it runs on. At session start it removes every environment variable that may hold
+a provider key and points the home and `XDG_*` variables at a session temp directory. Each
+test then gets its own folder under `tmp_path` for the home and temp variables, the
+default settings file (`config/settings.yaml`) and the default logs directory of a tool
+that has one, so a real settings file in the repository is never read.
 
-The autouse `_hermetic` fixture then gives each test its own copy of that
-setup under `tmp_path`:
+A test fails when it
 
-- the home variables, `TEMP`, `TMP`, `TMPDIR` and `tempfile.tempdir`, all on
-  one folder;
-- the default settings file (`config/settings.yaml`), so a real settings file
-  in the repository is never read;
-- the default logs directory.
+- connects to a non-loopback address;
+- starts the tool or a clipboard program as a subprocess;
+- writes outside the pytest base temp directory. The `write_guard` fixture lets a test
+  consume an expected write, as the golden update does.
 
-The same fixture blocks connections to any non-loopback address, refuses to
-start ChronoMiner (the `chronominer` program or package, run with `-m` or as a
-script) or a clipboard program as a subprocess, and removes the log handlers a
-test installed. Outside `tests/common/`, `tests/conftest.py` also lets SQLite
-skip the disk sync of each commit; locks and journals stay as in production.
-A write guard records every file a test opens for writing; a
-write outside the pytest base temp directory fails the test. The
-`write_guard` fixture lets a test consume an expected write, as the golden
-update does.
+The harness also removes the log handlers a test installed. Outside `tests/common/`, the
+autouse `_fast_commits` fixture lets SQLite commit without flushing to the disk and keeps
+the rollback journal in memory; transactions and locks work as in a real run.
+
+## Shared Tests
+
+`tests/common/` tests the modules of `common/` and holds the harness. AutoExcerpter,
+ChronoMiner and ChronoTranscriber carry the same files, which differ only in the package
+name. `tests/common/MANIFEST.json` pins each file by the SHA-256 of its text with the
+package name replaced by `{package}`, and `tests/common/test_manifest.py` checks this
+manifest and the one of `common/`. A test that needs a tool's own options, prompts or
+store tables belongs in the tool's other test folders.
 
 ## Running Tests
 
@@ -98,9 +97,7 @@ uv run python -m pytest -p no:cacheprovider --basetemp "$env:TEMP\cm-cov" `
     --cov=chronominer --cov-report=term
 ```
 
-Test dependencies are part of the dev extra: `uv sync --all-extras`. No test
-calls a real provider; the harness removes every API key from the environment
-and blocks non-loopback connections.
+Test dependencies are part of the dev extra: `uv sync --all-extras`.
 
 ## Characterization Tests
 
@@ -135,7 +132,7 @@ and compare everything a run produces with golden files.
 
 | File | Flow |
 | ---- | ---- |
-| `test_adapter.py` | the harness itself: arguments, seams, the batch fake |
+| `test_adapter.py` | the adapter itself: arguments, seams, the batch fake |
 | `test_sources.py` | text folders, PDFs, mixed folders, types, page ranges, layouts |
 | `test_chunking.py` | `--chunking auto`, `line-ranges` and `adjust` |
 | `test_line_ranges.py` | `ranges generate` |
@@ -164,12 +161,11 @@ Async tests need no marker: `asyncio_mode = "auto"` is set.
 
 ## Fixtures
 
-Shared fixtures and builders are in `tests/conftest.py`: `write_guard` from
-the harness, the `make_spec`, `make_settings` and `make_job` builders,
-`temp_dir` and `mock_env_with_openai_key`. The
-characterization fixtures (`fake_llm`, `fake_batch`, `golden`, `case_root`,
-`project_context`) are in `tests/characterization/conftest.py`. Consult both
-files for the authoritative list.
+Shared fixtures and builders are in `tests/conftest.py`: `write_guard`, the
+`make_spec`, `make_settings` and `make_job` builders and `temp_dir`. ChronoMiner's
+harness also seeds a session tiktoken cache from the local one, so encodings are never
+downloaded. The characterization fixtures (`fake_llm`, `fake_batch`, `golden`,
+`case_root`, `project_context`) are in `tests/characterization/conftest.py`.
 
 ## Writing New Tests
 
