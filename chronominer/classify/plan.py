@@ -43,7 +43,13 @@ from chronominer.common.discovery import duplicated
 from chronominer.common.options import Source
 from chronominer.common.selection import PageRange, parse_page_range
 from chronominer.common.sqlite import read
-from chronominer.common.store import DocumentRow, StoreError, UnitRow, file_sha256
+from chronominer.common.store import (
+    DocumentRow,
+    Store,
+    StoreError,
+    UnitRow,
+    file_sha256,
+)
 from chronominer.discovery import SourceItem, item_paths
 from chronominer.output.entries import entry_fields
 from chronominer.output.render import find_databases
@@ -336,24 +342,32 @@ def _location(
 
 
 def _item_target(
-    spec: ClassifyItemsSpec, item: SourceItem, input_path: Path
+    spec: ClassifyItemsSpec,
+    item: SourceItem,
+    location: tuple[Path, str],
+    stores: dict[Path, Store | None],
 ) -> ClassifyTarget:
     """Return the target of one input item, read from its root's store.
+
+    *location* is the item's output root and document name. *stores* keeps the
+    checked store of each root for the items that follow.
 
     Raises:
         StoreRefusedError: The root's database is refused.
         ConfigurationError: A text item under ``line-ranges`` that the store
             does not hold has no line-ranges file.
     """
-    root, name = _location(spec, item, input_path)
+    root, name = location
     sha = file_sha256(item.path)
     target = ClassifyTarget(
         item.name, name, root, item.type, path=item.path, input_sha256=sha
     )
-    try:
-        store = read_store(root)
-    except StoreError as exc:
-        raise StoreRefusedError(str(exc)) from exc
+    if root not in stores:
+        try:
+            stores[root] = read_store(root)
+        except StoreError as exc:
+            raise StoreRefusedError(str(exc)) from exc
+    store = stores[root]
     row = store.document(name) if store is not None else None
     if store is not None and row is not None:
         if row.input_sha256 is not None and row.input_sha256 != sha:
@@ -431,7 +445,9 @@ def _item_targets(
             f"{locations[id(later)][1]}; rename one or classify them separately.",
             items_total=len(items),
         )
-    return [_item_target(spec, item, input_path) for item in items], warnings
+    stores: dict[Path, Store | None] = {}
+    targets = [_item_target(spec, item, locations[id(item)], stores) for item in items]
+    return targets, warnings
 
 
 def _schema_names(connection: sqlite3.Connection) -> dict[int, Any]:

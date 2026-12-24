@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import copy
 import hashlib
 import io
 import logging
@@ -29,7 +30,7 @@ import re
 import threading
 import time
 from collections import deque
-from collections.abc import AsyncIterator, Iterable, Mapping
+from collections.abc import AsyncGenerator, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, ClassVar, Self
@@ -47,7 +48,7 @@ from .native import (
     native_page_dpi,
     resolve_target_size,
 )
-from .render_workers import RenderJob, RenderWorkers
+from .render_workers import RenderWorkers
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +65,7 @@ DEFAULT_LOW_MAX_SIDE_PX = 512
 DEFAULT_HIGH_TARGET_BOX = (768, 1536)
 DEFAULT_JPEG_QUALITY = 95
 DECISION_JPEG_QUALITY = 85
+MUPDF_CACHE_BYTES = 64 * 1024 * 1024
 IMAGE_EXTENSIONS = frozenset(
     {".jpg", ".jpeg", ".png", ".tiff", ".tif", ".bmp", ".gif", ".webp"}
 )
@@ -412,6 +414,11 @@ class PageSource:
     def __len__(self) -> int:
         raise NotImplementedError
 
+    @property
+    def _pages(self) -> int:
+        """The number of pages, read without waiting for a render."""
+        return len(self)
+
     def image_name(self, index: int) -> str:
         """Stable name of the page at *index* (0-based)."""
         raise NotImplementedError
@@ -422,14 +429,17 @@ class PageSource:
         The page is built in a helper process while there are any
         (:class:`~.render_workers.RenderWorkers`), else here.
         """
-        payload: PagePayload | None = RENDER_WORKERS.build(self._job(index))
+        payload: PagePayload | None = None
+        if RENDER_WORKERS.ready:
+            payload = RENDER_WORKERS.build(*self._page(index))
         if payload is None:
             start, before = time.perf_counter(), time.thread_time()
             payload = self._build(index)
             work = time.thread_time() - before
-            RENDER_WORKERS.built(start, time.perf_counter(), work)
+            end = time.perf_counter()
+            RENDER_WORKERS.built(start, end, work, pages=self._pages)
         else:
-            payload = self._own(payload, index)
+            payload = replace(payload, index=index, image_name=self.image_name(index))
         if payload.provenance["downscale_reason"] != "none":
             name = self.img_cfg.get("model_name", "")
             logger.info(format_downscale_log(index + 1, payload.provenance, name))
@@ -439,20 +449,9 @@ class PageSource:
         """Build the page at *index* in this process."""
         raise NotImplementedError
 
-    def _job(self, index: int) -> RenderJob:
-        """Return what a helper process needs to build the page at *index*."""
-        return RenderJob(
-            self.source_path,
-            index,
-            self.img_cfg,
-            self.model_type,
-            self.section,
-            self.payload_sha256_key,
-        )
-
-    def _own(self, payload: PagePayload, index: int) -> PagePayload:
-        """Return a helper's *payload* under this source's name of the page."""
-        return replace(payload, index=index, image_name=self.image_name(index))
+    def _page(self, index: int) -> tuple[PageSource, int]:
+        """Return a source to copy for a helper and the page's index in it."""
+        return self, index
 
     def settings_provenance(self) -> dict[str, Any]:
         """Source, library versions, settings and their fingerprint."""
@@ -543,6 +542,22 @@ class PageSource:
         self.close()
 
 
+_rendered_bytes = 0
+
+
+def _bound_mupdf_cache(rendered: int) -> None:
+    """Empty MuPDF's cache once :data:`MUPDF_CACHE_BYTES` were rendered.
+
+    MuPDF would keep up to 256 MB of decoded scans, also of closed documents.
+    The caller holds :data:`PYMUPDF_LOCK`.
+    """
+    global _rendered_bytes
+    _rendered_bytes += rendered
+    if _rendered_bytes >= MUPDF_CACHE_BYTES:
+        pymupdf.TOOLS.store_shrink(100)
+        _rendered_bytes = 0
+
+
 class PdfPageSource(PageSource):
     """Render PDF pages lazily from one open document.
 
@@ -572,21 +587,44 @@ class PdfPageSource(PageSource):
         )
         self._render_lock = PYMUPDF_LOCK
         self._doc: pymupdf.Document | None = None
+        self._page_count = 0
+        self.open()
+
+    def __getstate__(self) -> dict[str, Any]:
+        """Return the state of a copy, whose document is closed."""
+        return {**self.__dict__, "_doc": None, "_render_lock": None}
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        """Take the state of a copy; :meth:`open` opens its document."""
+        self.__dict__.update(state, _render_lock=PYMUPDF_LOCK)
+
+    def open(self) -> None:
+        """Open the document.
+
+        Raises:
+            ValueError: The PDF needs a password.
+        """
+        path = self.source_path
         with self._render_lock:
-            document = pymupdf.open(pdf_path)
+            document = pymupdf.open(path)
             # An encrypted PDF reports a page count but fails every render.
             if document.needs_pass:
                 document.close()
-                raise ValueError(f"Cannot open password-protected PDF: {pdf_path.name}")
+                raise ValueError(f"Cannot open password-protected PDF: {path.name}")
             self._doc = document
+            self._page_count = len(document)
         logger.debug(
-            f"Opened {pdf_path.name}: {len(self)} page(s), "
+            f"Opened {path.name}: {len(self)} page(s), "
             f"model_type={self.model_type}, dpi={self.target_dpi}"
         )
 
     def __len__(self) -> int:
         with self._render_lock:
             return len(self._doc) if self._doc is not None else 0
+
+    @property
+    def _pages(self) -> int:
+        return self._page_count
 
     @classmethod
     def image_name(cls, index: int) -> str:
@@ -686,6 +724,7 @@ class PdfPageSource(PageSource):
             else:
                 pix = page.get_pixmap(matrix=matrix, alpha=False)
                 image = Image.frombytes("RGB", (pix.width, pix.height), pix.samples_mv)
+            _bound_mupdf_cache(pix.width * pix.height * pix.n)
             del pix, page
         return self._encode(
             image,
@@ -752,8 +791,10 @@ class FolderPageSource(PageSource):
         """Filename of the image at *index* (0-based)."""
         return self.image_paths[index].name
 
-    def _job(self, index: int) -> RenderJob:
-        return replace(super()._job(index), path=self.image_paths[index], index=None)
+    def _page(self, index: int) -> tuple[PageSource, int]:
+        source = copy.copy(self)
+        source.image_paths = [self.image_paths[index]]
+        return source, 0
 
     def _build(self, index: int) -> PagePayload:
         image_path = self.image_paths[index]
@@ -809,42 +850,29 @@ class FolderPageSource(PageSource):
         return provenance
 
 
-_worker_source: PdfPageSource | None = None
+_open_source: PdfPageSource | None = None
 
 
-def build_job(job: RenderJob) -> PagePayload:
-    """Build the page of *job* in this helper process.
+def build_page(source: PageSource, index: int) -> PagePayload:
+    """Build page *index* of a copied *source* in this helper process.
 
-    The last PDF stays open for the next job.
+    The last PDF stays open for its next page.
     """
-    global _worker_source
-    if job.index is None:
-        return FolderPageSource(
-            job.path.parent,
-            job.img_cfg,
-            job.model_type,
-            image_paths=[job.path],
-            section=job.section,
-            payload_sha256_key=job.payload_sha256_key,
-        )._build(0)
-    source = _worker_source
-    if source is None or (source.source_path, source.img_cfg) != (
-        job.path,
-        job.img_cfg,
-    ):
-        if source is not None:
-            source.close()
-        _worker_source = source = PdfPageSource(
-            job.path,
-            job.img_cfg,
-            job.model_type,
-            section=job.section,
-            payload_sha256_key=job.payload_sha256_key,
-        )
-    payload = source._build(job.index)
-    # MuPDF would keep the decoded scans of up to 256 MB of pages.
-    pymupdf.TOOLS.store_shrink(100)
-    return payload
+    global _open_source
+    if isinstance(source, PdfPageSource):
+        kept = _open_source
+        if kept is None or (type(kept), kept.source_path, kept.img_cfg) != (
+            type(source),
+            source.source_path,
+            source.img_cfg,
+        ):
+            if kept is not None:
+                kept.close()
+            source.open()
+            _open_source = kept = source
+        return kept.build_payload(index)
+    # The asking process falls back to its own decoders on an error.
+    return source._build(index)
 
 
 def check_failure_rate(
@@ -872,7 +900,7 @@ async def stream_payloads(
     indices: Iterable[int] | None = None,
     *,
     threshold: float = FAILURE_RATE_THRESHOLD,
-) -> AsyncIterator[PagePayload | PageError]:
+) -> AsyncGenerator[PagePayload | PageError]:
     """Yield the payloads of *indices* (0-based; all pages by default) in order.
 
     Pages build one at a time in a worker thread, or as many at once as there

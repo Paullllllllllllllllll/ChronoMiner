@@ -25,7 +25,7 @@ import hashlib
 import sqlite3
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Final
 
@@ -72,8 +72,6 @@ __all__ = [
     "render_item",
     "render_ranges",
     "render_targets",
-    "rendered_ranges",
-    "rendered_units",
 ]
 
 JSON_FORMAT: Final = "json"
@@ -111,22 +109,35 @@ def format_path(output: Path, output_format: str) -> Path:
     return output
 
 
-def _count(store: Store, doc_id: int, kind: str) -> int:
-    (count,) = read(
-        store.path,
-        lambda connection: connection.execute(_NOT_PENDING, (doc_id, kind)).fetchone(),
-    )
-    return int(count)
+class _NothingToRenderError(Exception):
+    """The document has no unit of the kind that is done or failed."""
 
 
-def rendered_units(store: Store, doc_id: int) -> int:
-    """Return the number of a document's chunk units that are done or failed."""
-    return _count(store, doc_id, KIND_CHUNK)
+async def _render_kind(
+    store: Store,
+    lease: Lease,
+    targets: Sequence[RenderTarget],
+    kind: str,
+    force: bool,
+) -> RenderReport:
+    """Render *targets* once a unit of *kind* is not pending; else write no file.
 
+    The first renderer checks the units, on the connection it reads them from.
+    """
+    first, *others = targets
 
-def rendered_ranges(store: Store, doc_id: int) -> int:
-    """Return the number of a document's range units that are not pending."""
-    return _count(store, doc_id, KIND_RANGE)
+    def render(connection: sqlite3.Connection, doc_id: int) -> str | bytes:
+        (count,) = connection.execute(_NOT_PENDING, (doc_id, kind)).fetchone()
+        if not count:
+            raise _NothingToRenderError
+        return first.renderer(connection, doc_id)
+
+    try:
+        return await store.render(
+            lease, [replace(first, renderer=render), *others], force=force
+        )
+    except _NothingToRenderError:
+        return RenderReport()
 
 
 def render_targets(output: Path, formats: Sequence[str]) -> list[RenderTarget]:
@@ -172,9 +183,8 @@ async def render_item(
     """
     doc_id = _doc_id(store, document)
     _check_lease(doc_id, lease, document)
-    if not rendered_units(store, doc_id):
-        return RenderReport()
-    return await store.render(lease, render_targets(output, formats), force=force)
+    targets = render_targets(output, formats)
+    return await _render_kind(store, lease, targets, KIND_CHUNK, force)
 
 
 async def render_ranges(
@@ -192,9 +202,8 @@ async def render_ranges(
     """
     doc_id = _doc_id(store, document)
     _check_lease(doc_id, lease, document)
-    if not rendered_ranges(store, doc_id):
-        return RenderReport()
-    return await store.render(lease, [line_ranges_target(path)], force=force)
+    targets = [line_ranges_target(path)]
+    return await _render_kind(store, lease, targets, KIND_RANGE, force)
 
 
 @dataclass

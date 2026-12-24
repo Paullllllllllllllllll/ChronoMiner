@@ -59,7 +59,8 @@ that has one, so a real settings file in the repository is never read.
 A test fails when it
 
 - connects to a non-loopback address;
-- starts the tool or a clipboard program as a subprocess;
+- starts the tool or a clipboard program as a subprocess (the helper processes that
+  render page images are allowed, and switched off unless a test asks for them);
 - writes outside the pytest base temp directory. The `write_guard` fixture lets a test
   consume an expected write, as the golden update does.
 

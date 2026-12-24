@@ -217,6 +217,29 @@ def test_open_items_share_the_limit_and_report_in_item_order(
     assert statuses == {name: ["done", "done"] for name in "abcdef"}
 
 
+def test_the_chunks_of_an_item_are_bounded_before_it_is_leased(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _pdf(tmp_path / "in" / "a.pdf", 5)
+    lines = "\n".join(f"{n} Pfund Zürcher Käse" for n in range(200))
+    (tmp_path / "in" / "b.txt").write_text(lines, encoding="utf-8")
+    ahead: dict[str, int | None] = {}
+    units_ahead = core._units_ahead
+
+    def record(planned: core.PlannedItem, *args: Any) -> int | None:
+        ahead[planned.document] = units_ahead(planned, *args)
+        return ahead[planned.document]
+
+    monkeypatch.setattr(core, "_units_ahead", record)
+    helpers.install(monkeypatch, [_answer])
+
+    _run(tmp_path, concurrency=4, open_items=2, chunk_tokens=50, pages="2-")
+
+    statuses = _statuses(tmp_path / "out")
+    assert ahead["a"] == statuses["a"].count("done") == 4
+    assert (ahead["b"] or 0) >= statuses["b"].count("done") > 1
+
+
 def test_one_open_item_runs_the_items_one_after_another(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

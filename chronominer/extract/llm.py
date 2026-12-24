@@ -27,10 +27,18 @@ removes the mark.
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
 import logging
 import sqlite3
-from collections.abc import AsyncIterable, AsyncIterator, Mapping, Sequence
+from collections.abc import (
+    AsyncIterable,
+    AsyncIterator,
+    Awaitable,
+    Mapping,
+    Sequence,
+)
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -41,6 +49,7 @@ from chronominer.common.decisions import MalformedAnswer
 from chronominer.common.sqlite import read
 from chronominer.common.store import (
     BLOCKING_SUBMISSIONS,
+    DocumentRow,
     PlannedUnit,
     UnitRow,
     refresh_documents,
@@ -334,9 +343,9 @@ class Extractor:
     async def _extract_text(self, item: Item, handle: DocumentHandle) -> None:
         spec = self.job.spec
         lines = read_lines(item.path)
+        stored = handle.store.units(handle.doc_id, kind=handle.kind)
         planned: list[RangeLine] = []
         if spec.chunking.mode == "auto" and not self.job.force:
-            stored = handle.store.units(handle.doc_id, kind=handle.kind)
             planned = [(bounds, ()) for bounds in chunk_ranges(stored)]
         if not planned:
             planned = await text_ranges(
@@ -353,21 +362,23 @@ class Extractor:
         selected = self._selected(item, len(chunks), "chunks")
         if selected is None:
             return
-        await self._plan_text(handle, item, ranges, contexts)
-        await self._write_metadata(
+        writes = await self._plan_text(handle, stored, ranges, contexts)
+        writes += self._metadata_writes(
             handle,
             item,
+            keeps_done=any(unit.status == "done" for unit in stored),
             chunking_method=CHUNKING_METHODS.get(spec.chunking.mode, "unknown"),
             text_version=CHUNKING_TEXT_VERSION,
             total=len(chunks),
             image_provenance=None,
         )
+        await asyncio.gather(*writes)
 
         async def source(indices: list[int]) -> AsyncIterator[TextChunk]:
             for index in indices:
                 yield chunks[index]
 
-        await self._process(item, handle, selected, source)
+        await self._process(item, handle, selected, source, fresh=not stored)
 
     def _range_job(self, item: Item) -> RangeJob:
         spec = self.job.spec
@@ -400,14 +411,16 @@ class Extractor:
     async def _plan_text(
         self,
         handle: DocumentHandle,
-        item: Item,
+        stored: Sequence[UnitRow],
         ranges: Sequence[Range],
         contexts: Sequence[Context],
-    ) -> None:
-        """Plan the text chunks; refuse or replace chunks cut with other ranges.
+    ) -> list[Awaitable[object]]:
+        """Return the writes that plan the text chunks, in order.
 
-        A stored chunk sent with other context ranges than *contexts* gives
-        it counts as cut with other ranges.
+        *stored* are the document's chunks. Chunks cut with other ranges are
+        refused, or deleted at once under ``--force``; a stored chunk sent
+        with other context ranges than *contexts* gives it counts as cut with
+        other ranges.
 
         Raises:
             ChunkingChangedError: Stored chunks used other ranges or context
@@ -417,7 +430,6 @@ class Extractor:
             PlannedUnit(index, f"{start}-{end}", f"{start}-{end}")
             for index, (start, end) in enumerate(ranges)
         ]
-        stored = handle.store.units(handle.doc_id, kind=handle.kind)
         if stored and not _same_layout(stored, planned):
             if not self.job.force:
                 raise ChunkingChangedError(
@@ -436,10 +448,19 @@ class Extractor:
                     "changed since the chunks were sent. Skipping it; use --force "
                     "to extract it again, or restore the earlier context ranges."
                 )
-        await handle.plan(planned)
+        return self._plan_writes(handle, planned)
+
+    def _plan_writes(
+        self, handle: DocumentHandle, planned: Sequence[PlannedUnit]
+    ) -> list[Awaitable[object]]:
+        """Return the writes that plan the chunks and, under ``--force``, reset them."""
+        writes: list[Awaitable[object]] = [handle.plan(planned)]
         if self.job.force:
-            await handle.reset()
-            await handle.store.write(handle.lease, clear_chunk_decisions(handle.doc_id))
+            writes += [
+                handle.reset(),
+                handle.store.write(handle.lease, clear_chunk_decisions(handle.doc_id)),
+            ]
+        return writes
 
     @staticmethod
     async def _drop_chunks(handle: DocumentHandle) -> None:
@@ -476,31 +497,36 @@ class Extractor:
         selected = self._selected(item, len(units), noun)
         if selected is None:
             return
+        row = handle.store.document(handle.doc_id)
         model = self.job.spec.model
         img_cfg, model_type, section = resolve_image_settings(
             model.provider,
             model.model,
-            self._images(handle),
+            self._images(row),
             self.job.settings.images.original_max_side_px,
         )
         record = image_settings_record(img_cfg, model_type)
-        await self._record_settings(handle, record)
+        replaced = self._settings_differ(handle, row, record)
+        provenance = file_provenance(item.path, img_cfg, model_type)
+        writes: list[Awaitable[object]] = []
+        if replaced:
+            writes.append(handle.store.set_image_settings(handle.lease, record))
         if self.job.force:
             stored = handle.store.units(handle.doc_id, kind=handle.kind)
             if {unit.idx for unit in stored} - {unit.idx for unit in units}:
-                await self._drop_chunks(handle)
-        await handle.plan(units)
-        if self.job.force:
-            await handle.reset()
-            await handle.store.write(handle.lease, clear_chunk_decisions(handle.doc_id))
-        await self._write_metadata(
+                await asyncio.gather(*writes, self._drop_chunks(handle))
+                writes = []
+        writes += self._plan_writes(handle, units)
+        writes += self._metadata_writes(
             handle,
             item,
+            keeps_done=row is not None and row.units_done > 0,
             chunking_method=PAGES_METHOD,
             text_version=None,
             total=None,
-            image_provenance=file_provenance(item.path, img_cfg, model_type),
+            image_provenance=provenance,
         )
+        await asyncio.gather(*writes)
 
         async def source(indices: list[int]) -> AsyncIterator[PageImage]:
             pages: PdfPages | FolderPages
@@ -519,7 +545,14 @@ class Extractor:
                     page, custom_id=custom_id(item.path, item.source, page.index)
                 )
 
-        await self._process(item, handle, selected, source, upstream=record)
+        await self._process(
+            item,
+            handle,
+            selected,
+            source,
+            fresh=row is not None and row.units_total == 0,
+            upstream=record,
+        )
 
     @staticmethod
     def _units(path: Path, is_pdf: bool) -> list[PlannedUnit]:
@@ -539,15 +572,20 @@ class Extractor:
         selected: list[int],
         source: Any,
         *,
+        fresh: bool,
         upstream: Mapping[str, Any] | None = None,
     ) -> None:
         """Extract or submit the selected chunks that are still to do.
 
-        *upstream* is the image-settings record of page chunks, None for text.
-        The item tells its slots how many chunks it sends before the first.
+        *fresh* says that the document held no unit before this run, so every
+        selected chunk is to do. *upstream* is the image-settings record of
+        page chunks, None for text. The item tells its slots how many chunks
+        it sends before the first.
         """
-        todo = set(handle.todo(retry_errors=self.job.retry_errors))
-        needed = [index for index in selected if index in todo]
+        needed = selected
+        if not fresh:
+            todo = set(handle.todo(retry_errors=self.job.retry_errors))
+            needed = [index for index in selected if index in todo]
         already = len(selected) - len(needed)
         if already:
             logger.info("Skipped %d chunks already stored for %s", already, item.name)
@@ -673,25 +711,27 @@ class Extractor:
             logger.info("Skipped %d irrelevant chunks in %s", len(skipped), handle.name)
         return [idx for idx in needed if idx not in skipped]
 
-    async def _write_metadata(
+    def _metadata_writes(
         self,
         handle: DocumentHandle,
         item: Item,
         *,
+        keeps_done: bool,
         chunking_method: str,
         text_version: int | None,
         total: int | None,
         image_provenance: Mapping[str, Any] | None,
-    ) -> None:
-        """Record the document's run metadata, its schema text and its hash.
+    ) -> list[Awaitable[object]]:
+        """Return the writes of the schema text and the document's run metadata.
 
-        A document that had no hash recorded and keeps done chunks is marked
+        *keeps_done* says whether the document held done chunks before this
+        run; one that keeps them and had no schema hash recorded is marked
         ``schema_unverified``, since the schema of those chunks is unknown;
         a ``--force`` run, which replaces every chunk, removes the mark.
         """
         schema = self._schema()
         text = schema.path.read_text(encoding="utf-8")
-        sha = await handle.store.store_artifact("schema", text)
+        sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
         values: dict[str, Any] = {
             "schema_name": schema.name,
             "model_name": self.job.spec.model.model,
@@ -703,27 +743,24 @@ class Extractor:
         }
         if self.job.force:
             values["schema_unverified"] = None
-        elif self._keeps_unknown_chunks(handle):
+        elif keeps_done and self._schema_unrecorded(handle):
             values["schema_unverified"] = True
-        await handle.store.write(
-            handle.lease,
-            metadata_writer(handle.store, handle.doc_id, values, schema_sha256=sha),
-        )
+        write = metadata_writer(handle.store, handle.doc_id, values, schema_sha256=sha)
+        return [
+            handle.store.store_artifact("schema", text),
+            handle.store.write(handle.lease, write),
+        ]
 
-    def _keeps_unknown_chunks(self, handle: DocumentHandle) -> bool:
-        """Whether the document keeps done chunks of a schema it never recorded."""
+    @staticmethod
+    def _schema_unrecorded(handle: DocumentHandle) -> bool:
+        """Whether the document has no schema hash recorded."""
         _, recorded = read(
             handle.store.path, lambda c: document_metadata(c, handle.doc_id)
         )
-        if recorded is not None:
-            return False
-        return any(
-            unit.status == "done"
-            for unit in handle.store.units(handle.doc_id, kind=handle.kind)
-        )
+        return recorded is None
 
-    def _images(self, handle: DocumentHandle) -> ImageSpec:
-        """Return the run's image options for the document's pages.
+    def _images(self, row: DocumentRow | None) -> ImageSpec:
+        """Return the run's image options for the pages of the document *row*.
 
         While the document holds stored pages, an option the run leaves
         unset keeps its stored value (:func:`resume_images`), unless
@@ -732,15 +769,14 @@ class Extractor:
         images = self.job.spec.images
         if self.job.force:
             return images
-        row = handle.store.document(handle.doc_id)
         if row is None or (row.units_done + row.units_failed) == 0:
             return images
         return resume_images(images, _recorded(row.image_settings))
 
-    async def _record_settings(
-        self, handle: DocumentHandle, record: dict[str, Any]
-    ) -> None:
-        """Compare the document's image settings with *record*, then store it.
+    def _settings_differ(
+        self, handle: DocumentHandle, row: DocumentRow | None, record: dict[str, Any]
+    ) -> bool:
+        """Whether *record* replaces the image settings of the document *row*.
 
         A changed model alone passes; a changed user setting refuses
         the item while it holds stored pages, unless ``--force``.
@@ -748,7 +784,6 @@ class Extractor:
         Raises:
             ImageSettingsChangedError: A user image setting changed.
         """
-        row = handle.store.document(handle.doc_id)
         recorded = _recorded(row.image_settings) if row is not None else None
         stored = row is not None and (row.units_done + row.units_failed) > 0
         if recorded is not None and stored and not self.job.force:
@@ -759,8 +794,7 @@ class Extractor:
                     f"{', '.join(changed)}. Skipping it; use --force to replace "
                     "the existing run."
                 )
-        if recorded != record:
-            await handle.store.set_image_settings(handle.lease, record)
+        return recorded != record
 
     async def _submit(
         self, item: Item, handle: DocumentHandle, payloads: AsyncIterable[Any]

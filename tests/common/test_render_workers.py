@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -34,7 +35,7 @@ SETTINGS: dict[str, Any] = {
 def _streak(workers: RenderWorkers, seconds: float, pause: float = 0.0) -> None:
     for number in range(2 * render_workers.STREAK):
         start = number * (seconds + pause)
-        workers.built(start, start + seconds, seconds)
+        workers.built(start, start + seconds, seconds, pages=1000)
 
 
 def _until_ready(workers: RenderWorkers, count: int) -> None:
@@ -74,14 +75,13 @@ async def _collect(source: images.PageSource) -> list[PagePayload | PageError]:
 def test_helpers_return_the_pages_this_process_would_build(
     tmp_path: Path, helpers: RenderWorkers, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    class Named(PdfPageSource):
-        name_template = "scan_{number}.jpg"
-
     for name in ("p_2.png", "p_10.png"):
         Image.new("RGB", (40, 60), "red").save(tmp_path / name)
     pdf = _pdf(tmp_path / "doc.pdf", 6)
     with (
-        Named(pdf, SETTINGS, "custom", section="s", payload_sha256_key="sha") as pages,
+        PdfPageSource(
+            pdf, SETTINGS, "custom", section="s", payload_sha256_key="sha"
+        ) as pages,
         FolderPageSource(tmp_path, SETTINGS, "custom") as folder,
     ):
         sources: list[images.PageSource] = [pages, folder]
@@ -93,6 +93,17 @@ def test_helpers_return_the_pages_this_process_would_build(
         monkeypatch.setattr(PdfPageSource, "_build", refuse)
         monkeypatch.setattr(FolderPageSource, "_build", refuse)
         assert [asyncio.run(_collect(source)) for source in sources] == expected
+
+
+def test_a_source_that_cannot_be_copied_builds_here(
+    tmp_path: Path, helpers: RenderWorkers
+) -> None:
+    class Local(PdfPageSource):
+        name_template = "scan_{number}.jpg"
+
+    with Local(_pdf(tmp_path / "doc.pdf", 1), SETTINGS, "custom") as source:
+        assert source.build_payload(0).image_name == "scan_1.jpg"
+    assert helpers.ready == 2
 
 
 def test_a_broken_page_raises_its_own_error(
@@ -137,10 +148,25 @@ def test_helpers_start_only_while_rendering_is_the_bottleneck(
 ) -> None:
     started: list[int] = []
     monkeypatch.setattr(RenderWorkers, "_start", lambda self: started.append(1))
-    monkeypatch.setattr(render_workers.threading, "Thread", _Inline)
+    monkeypatch.setattr(threading, "Thread", _Inline)
     workers = RenderWorkers()
     workers.limit = limit
     _streak(workers, seconds, pause)
+    assert len(started) == starts
+
+
+@pytest.mark.parametrize(("duration", "starts"), [(0.1, 0), (0.15, 2)])
+def test_short_sources_need_overlapping_builds(
+    monkeypatch: pytest.MonkeyPatch, duration: float, starts: int
+) -> None:
+    started: list[int] = []
+    monkeypatch.setattr(RenderWorkers, "_start", lambda self: started.append(1))
+    monkeypatch.setattr(threading, "Thread", _Inline)
+    workers = RenderWorkers()
+    workers.limit = 2
+    for number in range(20):
+        start = 0.11 * number
+        workers.built(start, start + duration, 0.1, pages=2)
     assert len(started) == starts
 
 
@@ -152,7 +178,7 @@ def test_builds_that_wait_for_each_other_start_no_helpers(
     workers = RenderWorkers()
     workers.limit = 2
     for number in range(20):
-        workers.built(number * 0.01, number * 0.01 + 0.2, 0.01)
+        workers.built(number * 0.01, number * 0.01 + 0.2, 0.01, pages=1000)
     assert started == []
 
 

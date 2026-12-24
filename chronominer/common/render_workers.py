@@ -26,8 +26,6 @@ import subprocess
 import sys
 import threading
 from collections import deque
-from dataclasses import dataclass
-from pathlib import Path
 from typing import IO, Any
 
 logger = logging.getLogger(__name__)
@@ -36,33 +34,20 @@ MAX_WORKERS = 4
 MIN_CPUS = 6
 """Fewer logical processors render in this process only."""
 
-STREAK = 6
+STREAK = 8
 """The successive builds that decide whether rendering is the bottleneck."""
 
-MIN_BUILD_SECONDS = 0.04
+MIN_BUILD_SECONDS = 0.015
 """The mean processor time of a build below which a helper would not repay its start."""
+
+MIN_SOURCE_SECONDS = 1.5
+"""The processor time of a source's pages from which it repays the start alone."""
 
 MIN_BUSY_SHARE = 0.7
 """The share of the streak's time that must have gone into building."""
 
 _LENGTH_BYTES = 8
 _STOP_TIMEOUT = 2.0
-
-
-@dataclass(frozen=True)
-class RenderJob:
-    """One page: a PDF page by its 0-based *index*, or an image file.
-
-    *index* is None for an image file. The other fields are those of
-    :class:`.images.PageSource`.
-    """
-
-    path: Path
-    index: int | None
-    img_cfg: dict[str, Any]
-    model_type: str
-    section: str
-    payload_sha256_key: str | None
 
 
 class _Worker:
@@ -80,8 +65,8 @@ class _Worker:
             start_new_session=os.name != "nt",
         )
 
-    def ask(self, message: object) -> Any:
-        """Send *message* and return the answer; ``OSError`` when it ended."""
+    def ask(self, message: bytes) -> Any:
+        """Send a pickled *message*; return the answer, ``OSError`` when it ended."""
         assert self.process.stdin is not None and self.process.stdout is not None
         send(self.process.stdin, message)
         return receive(self.process.stdout)
@@ -104,6 +89,7 @@ class RenderWorkers:
         self.limit = limit if (os.cpu_count() or 1) >= MIN_CPUS else 0
         self._lock = threading.Lock()
         self._builds: deque[tuple[float, float]] = deque(maxlen=STREAK)
+        self._last_end = 0.0
         self._workers: list[_Worker] = []
         self._idle: queue.SimpleQueue[_Worker] = queue.SimpleQueue()
         self._started = False
@@ -113,15 +99,20 @@ class RenderWorkers:
         """Return the number of helpers that take pages."""
         return len(self._workers)
 
-    def built(self, start: float, end: float, work: float) -> None:
+    def built(self, start: float, end: float, work: float, *, pages: int) -> None:
         """Note a page built in this process; start the helpers when due.
 
         *start* and *end* are ``time.perf_counter`` readings. *work* is the
         processor time of the build in seconds, which leaves out its waits for
-        the pages other threads build.
+        the pages other threads build. *pages* counts the pages of the source:
+        a short one does not repay the start unless builds overlap.
         """
         with self._lock:
             if self._started or not self.limit:
+                return
+            overlaps, self._last_end = start < self._last_end, end
+            if pages * work < MIN_SOURCE_SECONDS and not overlaps:
+                self._builds.clear()
                 return
             self._builds.append((start, work))
             if len(self._builds) < STREAK:
@@ -143,7 +134,7 @@ class RenderWorkers:
             logger.debug("No render helper: %s", exc)
             return
         try:
-            worker.ask(None)
+            worker.ask(pickle.dumps(None))
         except (OSError, EOFError, pickle.PickleError) as exc:
             logger.debug("A render helper did not start: %s", exc)
             worker.stop()
@@ -155,11 +146,19 @@ class RenderWorkers:
                 return
         worker.stop()
 
-    def build(self, job: RenderJob) -> Any:
-        """Return the page payload a helper built, or None to build it here.
+    def build(self, source: object, index: int) -> Any:
+        """Return the payload a helper built, or None to build it here.
 
-        Waits for a free helper once one is ready.
+        The helper builds page *index* of a copy of the page *source*, whose
+        class must be importable. Waits for a free helper once one is ready.
         """
+        if not self._workers:
+            return None
+        try:
+            job = pickle.dumps((source, index))
+        except (pickle.PickleError, AttributeError, TypeError) as exc:
+            logger.debug("Page source for this process only: %s", exc)
+            return None
         worker: _Worker | None = None
         while worker is None:
             if not self._workers:
@@ -188,9 +187,8 @@ class RenderWorkers:
             worker.stop()
 
 
-def send(stream: IO[bytes], message: object) -> None:
+def send(stream: IO[bytes], data: bytes) -> None:
     """Write one pickled message."""
-    data = pickle.dumps(message, protocol=pickle.HIGHEST_PROTOCOL)
     stream.write(len(data).to_bytes(_LENGTH_BYTES, "big"))
     stream.write(data)
     stream.flush()

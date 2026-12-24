@@ -45,13 +45,14 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hashlib
+import itertools
 import json
 import logging
 import os
 import sqlite3
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime
@@ -65,6 +66,7 @@ from .sqlite import (
     DEFAULT_BUSY_TIMEOUT,
     DEFAULT_QUEUE_SIZE,
     DEFAULT_WARN_INTERVAL,
+    MAX_WRITES_PER_COMMIT,
     BusyCallback,
     SqliteWriter,
     is_busy,
@@ -126,6 +128,7 @@ __all__ = [
     "resume_state",
     "select_documents",
     "unit_context",
+    "write_together",
 ]
 
 logger = logging.getLogger(__name__)
@@ -1357,6 +1360,23 @@ def _commit_render(
     return errors
 
 
+async def write_together(writes: Iterable[Awaitable[T]]) -> list[T]:
+    """Await the store writes *writes* in order; return their results.
+
+    The writes are queued side by side, so that they share commits, up to
+    :data:`~.sqlite.MAX_WRITES_PER_COMMIT` at once.
+    The first error is raised once the writes queued with it have ended;
+    *writes* is not read further then.
+    """
+    results: list[T] = []
+    for block in itertools.batched(writes, MAX_WRITES_PER_COMMIT, strict=False):
+        for outcome in await asyncio.gather(*block, return_exceptions=True):
+            if isinstance(outcome, BaseException):
+                raise outcome
+            results.append(outcome)
+    return results
+
+
 # =============================================================================
 # The store
 # =============================================================================
@@ -1641,17 +1661,27 @@ class Store:
 
     # --------------------------------------------------------------- leases
 
-    async def acquire(self, doc_id: int) -> Lease | None:
-        """Lease document *doc_id* for this run; None while another holds it.
+    async def acquire(self, document: int | str) -> Lease | None:
+        """Lease the document with this id or name; None while another run holds it.
 
         The lease is taken when it is free, expired or this run's own, and
-        every acquisition increments the document's lease generation.
+        every acquisition increments the document's lease generation. Queued
+        beside :meth:`ensure_document`, the acquisition by name finds the row
+        that call creates.
         """
         holder = self._require_run()
         clock, ttl = self.clock, self.lease_ttl
 
         def write(connection: sqlite3.Connection) -> Lease | None:
             now = clock()
+            doc_id = document
+            if isinstance(doc_id, str):
+                found = connection.execute(
+                    "SELECT doc_id FROM documents WHERE name = ?", (doc_id,)
+                ).fetchone()
+                if found is None:
+                    raise KeyError(f"No document {document!r} in {self.path}")
+                doc_id = int(found[0])
             params = {"holder": holder, "until": now + ttl, "doc_id": doc_id}
             cursor = connection.execute(_ACQUIRE, {**params, "now": now})
             row = connection.execute(
@@ -1665,7 +1695,7 @@ class Store:
 
         lease = await self._write(write)
         if lease is not None:
-            self._held[doc_id] = lease
+            self._held[lease.doc_id] = lease
         return lease
 
     async def renew(self, lease: Lease) -> Lease:
@@ -2044,17 +2074,16 @@ class Store:
         run_id = self._require_run()
         doc_id = lease.doc_id
 
-        def texts(connection: sqlite3.Connection) -> list[str | bytes]:
-            return [target.renderer(connection, doc_id) for target in targets]
-
-        def recorded_hashes(connection: sqlite3.Connection) -> dict[str, str | None]:
+        def texts_and_hashes(
+            connection: sqlite3.Connection,
+        ) -> tuple[list[str | bytes], dict[str, str | None]]:
+            texts = [target.renderer(connection, doc_id) for target in targets]
             rows = connection.execute(
                 "SELECT path, sha256 FROM outputs WHERE doc_id = ?", (doc_id,)
             ).fetchall()
-            return {str(path): digest for path, digest in rows}
+            return texts, {str(path): digest for path, digest in rows}
 
-        rendered = self._read(texts)
-        recorded = self._read(recorded_hashes)
+        rendered, recorded = self._read(texts_and_hashes)
         report = RenderReport()
         items: list[_PlannedFile] = []
         try:
@@ -2516,6 +2545,17 @@ class Store:
             if isinstance(body, dict):
                 bodies[str(custom_id)] = body
         return bodies
+
+    def submission_responses(self, submission_id: str) -> dict[str, int]:
+        """Return the first response id stored for each custom id of a submission."""
+        rows = self._read(
+            lambda connection: connection.execute(
+                "SELECT custom_id, min(response_id) FROM responses "
+                "WHERE submission_id = ? AND custom_id IS NOT NULL GROUP BY custom_id",
+                (submission_id,),
+            ).fetchall()
+        )
+        return {str(custom_id): int(response_id) for custom_id, response_id in rows}
 
     def blocked_units(self, doc_id: int) -> list[UnitKey]:
         """Return a document's units held by open or unresolved submissions."""

@@ -1280,13 +1280,15 @@ class _ItemRun:
         """Ensure the item's document and lease it; None when another holds it."""
         planned = self.planned
         store = await self.stores.get(planned.root)
-        doc_id = await store.ensure_document(
-            planned.document,
-            input_path=planned.path,
-            input_sha256=_input_sha256(planned.path),
-            kind=planned.type,
+        doc_id, lease = await asyncio.gather(
+            store.ensure_document(
+                planned.document,
+                input_path=planned.path,
+                input_sha256=_input_sha256(planned.path),
+                kind=planned.type,
+            ),
+            store.acquire(planned.document),
         )
-        lease = await store.acquire(doc_id)
         if lease is None:
             state = None
             with contextlib.suppress(StoreError, sqlite3.Error):
@@ -1406,6 +1408,31 @@ class _ItemRun:
         return outputs, error
 
 
+def _units_ahead(planned: PlannedItem, job: Job, pages: PageRange | None) -> int | None:
+    """Return how many chunks *planned* sends at most, None when unknown.
+
+    The scheduler opens the next item from it while this one is being leased
+    and planned. The chunks of a text cut by ``--chunk-tokens`` are bounded by
+    its bytes: a token has at least one, and two successive chunks together
+    hold more than one chunk's tokens.
+    """
+    if planned.resume.state is ItemState.PARTIAL:
+        return len(planned.resume.units)
+    chunking = job.spec.chunking
+    total = 1
+    try:
+        if planned.type == "pdf":
+            total = PDFProcessor(planned.path).page_count()
+        elif planned.type == "text":
+            if chunking.mode != "auto":
+                return None
+            size = planned.path.stat().st_size + 1
+            total = 2 * size // max(1, chunking.chunk_tokens) + 1
+    except Exception:  # noqa: BLE001 - the extraction reports an unreadable input
+        return None
+    return len(pages.resolve(total)) if pages is not None else total
+
+
 async def _run_item(  # noqa: PLR0913 - the item's run context
     job: Job,
     extractor: ExtractionMethod,
@@ -1431,6 +1458,9 @@ async def _run_item(  # noqa: PLR0913 - the item's run context
     """
     events = job.events
     item_run = _ItemRun(job, planned, stores)
+    units = _units_ahead(planned, job, pages)
+    if units is not None:
+        slots.expect(units)
     leased = await item_run.lease()
     if leased is None:
         return _Blocked(item_run.held or "another run holds its document")

@@ -1,5 +1,13 @@
 # Changelog
 
+- **v1.22.2** (24 December 2026) -- Runs spend less time on their own work, most of all
+  runs over many short documents and over scans. Writes that wait together share one
+  commit, and page images that are wanted faster than one process renders them are built
+  in up to four helper processes. MuPDF's cache of decoded scans is emptied regularly,
+  which lowers the memory of long runs. The plan, metadata and image settings of a
+  document are stored in one commit, and the next document opens while the current one
+  is still being planned. The shared modules and the tool lose functions no command
+  used. Requests, page images and stored results are unchanged.
 - **v1.22.1** (24 December 2026) -- The shared modules lose code no tool called, above
   all the one-step batch submission that the separate upload and create steps had
   replaced, and the four image preset functions become one table. The tests of the

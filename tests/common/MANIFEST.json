@@ -37,7 +37,7 @@
     "test_prompts.py": "0b32d29a1d0e0e63e85253c1f7806ac1f3fef63398ca3866e6c156a1253bd51b",
     "test_provider_requests.py": "6e96833aead31b1f7ff5ba036a374b8ca3453d10872f0374a191d97f9d8572f6",
     "test_rate_limit.py": "89550549e77370b627c0b76351fc8a20f5a146f8457cef07a9e177c32ffc33d2",
-    "test_render_workers.py": "c8aeb9b37861000b74077db271a4f3346641bcdc82eece2d485a2005b097c811",
+    "test_render_workers.py": "ceb200ad8a65da32d15802958debd166bb518d76f929ce24f7bafbff9a314283",
     "test_request_options.py": "6d3db5641cc66166d26397957187b574bdcbe46e93de0007d43a15f75f54e219",
     "test_response_errors.py": "3aea3f037dc7ac0f5d4c4a10bb7b7191dd7822879dbc941f739deb0486bcffe4",
     "test_responses.py": "c18b7d562c3bc399e409b62e21b4cf140978972112a57086e2cc4b2dff9784f9",
