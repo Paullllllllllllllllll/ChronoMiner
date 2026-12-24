@@ -161,9 +161,14 @@ class FamilyRule:
                 return False
         return self.predicate is None or self.predicate(name)
 
-    def build(self, model: str, provider: str) -> Capabilities:
-        """Return the capability record of *model* under this rule."""
-        return _make(model, provider, self.family, self.fields)
+    def build(
+        self, model: str, provider: str, known: Mapping[str, Any] | None = None
+    ) -> Capabilities:
+        """Return the capability record of *model* under this rule.
+
+        The fields in *known* replace the rule's.
+        """
+        return _make(model, provider, self.family, {**self.fields, **(known or {})})
 
 
 @dataclass(frozen=True)
@@ -173,7 +178,9 @@ class CapabilityTable:
     ``unknown`` overrides fields of the conservative profile;
     ``default_provider`` is returned for ids no provider rule matches.
     With ``strip_prefixes`` False, ids keep their ``provider:`` and
-    ``models/`` prefixes and match as given.
+    ``models/`` prefixes and match as given. ``routed_models`` holds the
+    fields known for exact OpenRouter ids; they replace those of the matching
+    rule.
     """
 
     families: tuple[FamilyRule, ...]
@@ -181,6 +188,9 @@ class CapabilityTable:
     unknown: Mapping[str, Any] = field(default_factory=dict)
     default_provider: str = UNKNOWN
     strip_prefixes: bool = True
+    routed_models: Mapping[str, Mapping[str, Any]] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
 
     def __post_init__(self) -> None:
         unknown = sorted(set(self.unknown) - _RULE_FIELDS)
@@ -193,6 +203,17 @@ class CapabilityTable:
         names = {rule.provider for rule in self.providers}
         names.update(rule.provider for rule in self.families if rule.provider)
         return frozenset(names) | _BUILTIN_PROVIDERS
+
+    def routed_fields(self, name: str) -> Mapping[str, Any]:
+        """Return the fields known for the OpenRouter id *name*, or none.
+
+        A ``:variant`` without an entry of its own takes the entry of the
+        model it names.
+        """
+        known = self.routed_models.get(name)
+        if known is None:
+            known = self.routed_models.get(name.partition(":")[0], {})
+        return known
 
 
 def _make(
@@ -267,7 +288,8 @@ def resolve_capabilities(
         if rule.matches(name, resolved):
             if rule.warn:
                 _warn_once(model, rule.family, "Capabilities are guessed.")
-            return rule.build(model, resolved)
+            known = table.routed_fields(name) if resolved == OPENROUTER else None
+            return rule.build(model, resolved, known)
     _warn_once(
         model,
         "conservative unknown-model",

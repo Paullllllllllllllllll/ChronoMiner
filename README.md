@@ -1,4 +1,4 @@
-# ChronoMiner v1.22.2
+# ChronoMiner v1.23.0
 
 <img src="assets/logo.svg" alt="ChronoMiner logo" width="64" align="right">
 
@@ -643,26 +643,37 @@ penalty support (some OpenRouter models) receive already.
 
 The model capability table in `chronominer/common/capability_table.py`, shared with
 AutoExcerpter and ChronoTranscriber, feeds the resolver in
-`chronominer/common/capabilities.py`. Its family rules follow the vendors'
-documentation (read 13.10.2026): each record of `common/capability_facts.py` adds,
-drops or re-matches a rule, or sets one of its fields, and names its source. The
-first rule matching the
-lowercased model name sets image input, structured output, reasoning and the
-documented effort levels, verbosity, sampling, the Flex tier and output limits. An
-unmatched name, or one the vendor does not document (`gpt-5.3`, `gpt-5.3-chat`,
-`glm-flash-latest`), gets a conservative profile without image input or structured
-output, so a run on images or PDFs stops at planning.
+`chronominer/common/capabilities.py`. Its family rules follow the vendors' documentation
+(read 24.12.2026): each record of `common/capability_facts.py` adds, drops or re-matches
+a rule, or sets one of its fields, and names its source. The first rule matching the
+lowercased model name sets image input, structured output, reasoning and the documented
+effort levels, verbosity, sampling, the Flex tier and output limits. An unmatched name,
+one the vendor does not document (`gpt-5.3`, `glm-flash-latest`), or one its vendor
+marks as deprecated, retired or shut down (`gpt-4o`, `claude-sonnet-4-5`,
+`gemini-2.5-pro`), gets a conservative profile without image input or structured output,
+so a run on images or PDFs stops at planning.
+
+An OpenRouter model takes image input, structured output, reasoning and its effort
+levels, temperature, top-p and the context length from `common/openrouter_models.json`,
+a copy of OpenRouter's model list read on 24.12.2026; the corrections in
+`common/capability_facts.py` take precedence where the vendor documents something else.
+A variant such as `:nitro` without an entry of its own takes the entry of its model, and
+an id the copy lacks takes the rule its name matches. Output limits are not read from
+the list. `uv run python -m chronominer.common.openrouter_catalog` renews the copy. As
+the shared modules are pinned, the new copy goes to all three tools with their
+manifests.
 
 Synchronous calls and batch bodies send the same OpenAI options. The service tier
 reaches OpenAI only (synchronous calls send it to reasoning models only), and `flex`
 only the models OpenAI lists for Flex processing (GPT-6 and 6.1 but none from 6.2 on,
-GPT-5.6, 5.5, 5.4, 5.2, 5.1 and 5 with the listed mini, nano and pro variants, o3,
-o4-mini); other models get no tier, with one warning per run. An effort a model does not
-document becomes the next level it does, or its highest, with one warning per run: for
-example `none` and `minimal` become `low` on gpt-6-astra, gpt-6.1-sol, gpt-6.2-sol,
-gpt-6.2-astra and gpt-6.3-astra, and Gemini `minimal` becomes `low` on Gemini 3.1 Pro
-and 3.7/3.8 Flash. The verbosity reaches the GPT-5 and GPT-6 reasoning models only; the
-chat-latest models are not reasoning models. A set `prompt_cache_retention` goes to the
+GPT-5.6, 5.5, 5.4 and 5.2 with the listed mini and pro variants); other models get no
+tier, with one warning per run. An effort a model does not document becomes the next
+level it does, or its highest, with one warning per run: for example `none` and
+`minimal` become `low` on gpt-6-astra, gpt-6.1-sol, gpt-6.2-sol, gpt-6.2-astra and
+gpt-6.3-astra, and Gemini `minimal` becomes `low` on Gemini 3.1 Pro and 3.7/3.8 Flash.
+`xhigh` and `max` reach Gemini Helium, Neon and Hydrogen as `xhigh`, other Gemini models
+as `high`. The verbosity reaches the GPT-5 and GPT-6 reasoning models only;
+`chat-latest` is not a reasoning model. A set `prompt_cache_retention` goes to the
 models documented for extended retention, and GPT-5.6 and later get
 `prompt_cache_options` with a `30m` TTL instead, in synchronous and batch requests
 alike; other models get neither. Unset image options take the preset of the model's
@@ -717,14 +728,14 @@ UI and to the command it prints. The repository ships nine example schemas:
 | `secondary_literature_pages` | scholarly books and articles, one entry per page: section, page type, main points, key terms, works cited |
 
 Every example entry also has `source_page` and `notes`; in `secondary_literature_pages`,
-`source_page` is the page number printed on the page summarized. To write your own schema, copy
-one of these files: it holds `name`, `description` and, under `schema`, an object with
-a boolean `contains_no_content_of_requested_type` and an `entries` array. Each
-top-level property of the entry object becomes a column of the `entries` view and of
-the CSV. Keep your schemas in a folder of your project and name it with
+`source_page` is the page number printed on the page summarized. To write your own
+schema, copy one of these files: it holds `name`, `description` and, under `schema`, an
+object with a boolean `contains_no_content_of_requested_type` and an `entries` array.
+Each top-level property of the entry object becomes a column of the `entries` view and
+of the CSV. Keep your schemas in a folder of your project and name it with
 `--schemas-dir` or `schemas_dirs` to call them by name, or pass a file's path.
-`schema_version`, a top-level text of the file, is reported with the outputs
-(see [Output Contract](#output-contract)).
+`schema_version`, a top-level text of the file, is reported with the outputs (see
+[Output Contract](#output-contract)).
 
 ### Decision pre-pass
 
@@ -1195,9 +1206,9 @@ installs without the other two. The modules cover:
 
 `common/MANIFEST.json` pins each module by its SHA-256. The tests of the modules, in
 `tests/common/`, are the same in every tool apart from the package name and have a
-manifest of their own. `tests/common/test_manifest.py` fails when a file differs from its
-manifest. A change to either folder is therefore made in all three tools, together with
-the manifests.
+manifest of their own. `tests/common/test_manifest.py` fails when a file differs from
+its manifest. A change to either folder is therefore made in all three tools, together
+with the manifests.
 
 ## Development
 

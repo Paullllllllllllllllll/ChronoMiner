@@ -156,7 +156,7 @@ def test_the_normalizer_replaces_run_specific_values(tmp_path: Path) -> None:
             "image_sha256": "ab" * 32,
             "byte_size": 2048,
             "pillow_version": "12.3.0",
-            "model": "gpt-4o",
+            "model": "gpt-5.2",
         }
     )
     assert data == {
@@ -164,7 +164,7 @@ def test_the_normalizer_replaces_run_specific_values(tmp_path: Path) -> None:
         "image_sha256": "<sha256>",
         "byte_size": "<byte_size>",
         "pillow_version": "<version>",
-        "model": "gpt-4o",
+        "model": "gpt-5.2",
     }
 
 

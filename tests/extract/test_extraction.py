@@ -57,7 +57,7 @@ ANSWER: dict[str, Any] = {
 }
 SPECS: dict[str, ModelSpec] = {
     "openai": model_spec(),
-    "anthropic": model_spec("claude-sonnet-4-5", "anthropic"),
+    "anthropic": model_spec("claude-haiku-4-5", "anthropic"),
     "google": model_spec("gemini-3-flash", "google"),
     "openrouter": model_spec("anthropic/claude-sonnet-4.5", "openrouter"),
     "custom": helpers.custom_spec(),
@@ -147,9 +147,9 @@ def test_a_text_chunk_is_the_user_message(monkeypatch: pytest.MonkeyPatch) -> No
     [
         ("gpt-5.6-luna", None, "original"),
         ("gpt-5.6-luna", "low", "low"),
-        ("o1-pro", "original", "high"),
-        ("gpt-4o", "auto", "auto"),
-        ("gpt-4o", "nonsense", "high"),
+        ("gpt-5.2-pro", "original", "high"),
+        ("gpt-5.2", "auto", "auto"),
+        ("gpt-5.2", "nonsense", "high"),
     ],
 )
 def test_openai_keeps_only_the_detail_tiers_the_model_takes(
@@ -313,7 +313,7 @@ def test_a_model_without_image_input_skips_the_context_image(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    extractor, script = _extractor(monkeypatch, [ANSWER], model_spec("o3-mini"))
+    extractor, script = _extractor(monkeypatch, [ANSWER], model_spec("gpt-6.2-cyber"))
 
     with caplog.at_level(logging.WARNING):
         extractor.update_context_image(_context_image(tmp_path))
@@ -327,7 +327,7 @@ def test_the_context_image_detail_follows_the_page_tiers(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     extractor, script = _extractor(
-        monkeypatch, [ANSWER], model_spec("gpt-4o"), images=ImageSpec(detail="low")
+        monkeypatch, [ANSWER], model_spec("gpt-5.2"), images=ImageSpec(detail="low")
     )
     extractor.update_context_image(_context_image(tmp_path))
 
@@ -697,7 +697,7 @@ def test_a_prompted_answer_without_an_object_fails_the_chunk(
 def test_a_model_without_vision_fails_without_a_call(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    extractor, script = _extractor(monkeypatch, [ANSWER], model_spec("o3-mini"))
+    extractor, script = _extractor(monkeypatch, [ANSWER], model_spec("gpt-6.2-cyber"))
 
     result = _page(extractor)
 
@@ -709,7 +709,7 @@ def test_a_model_without_vision_fails_without_a_call(
 def test_a_model_without_vision_still_extracts_text(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    extractor, script = _extractor(monkeypatch, [ANSWER], model_spec("o3-mini"))
+    extractor, script = _extractor(monkeypatch, [ANSWER], model_spec("gpt-6.2-cyber"))
 
     result = _text(extractor)
 

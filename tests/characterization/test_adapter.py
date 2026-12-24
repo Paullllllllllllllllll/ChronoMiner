@@ -44,7 +44,7 @@ _SAMPLES: dict[str, Any] = {
     "dry_run": True,
     "json": True,
     "quiet": True,
-    "model": "gpt-4o",
+    "model": "gpt-5.2",
     "reasoning_effort": "low",
     "verbosity": "low",
     "max_output_tokens": 512,
@@ -119,7 +119,7 @@ def test_openai_batch_fake_answers_schema_json_from_the_nested_body(
     schema = load_schema(DEFAULT_SCHEMA)
     assert schema is not None
     body = {
-        "model": "gpt-4o",
+        "model": "gpt-5.2",
         "input": [
             {
                 "role": "system",

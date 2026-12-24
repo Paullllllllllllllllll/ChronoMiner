@@ -17,7 +17,7 @@
         {
           "batch_id": "<google-batch-1>",
           "metadata": {
-            "model": "gemini-2.5-flash",
+            "model": "gemini-3.6-flash",
             "request_count": 2,
             "submission_id": "<submission-1>"
           },
@@ -49,7 +49,7 @@
         "max_image_bytes": 20000000,
         "max_pixels_per_page": 24000000,
         "media_resolution": "high",
-        "model_name": "gemini-2.5-flash",
+        "model_name": "gemini-3.6-flash",
         "native_fallback_dpi": 300,
         "payload_format": "jpeg",
         "provider": "google",
@@ -58,15 +58,15 @@
         "resolved_detail": "high",
         "target_dpi": 72
       },
-      "image_settings_fingerprint": "c73398d2d4b4033f4b90faff06d18a1bac7a774dc76f9ed8045b39f1dbf6bff5",
-      "model_name": "gemini-2.5-flash",
+      "image_settings_fingerprint": "fba00151f5b92afe89892354397ea7ae04273f0431d6322962b1a1c1a7cd4571",
+      "model_name": "gemini-3.6-flash",
       "model_type": "google",
       "pillow_version": "<version>",
       "pymupdf_version": "<version>",
       "source_file": "book.pdf",
       "source_sha256": "<sha256>"
     },
-    "model_name": "gemini-2.5-flash",
+    "model_name": "gemini-3.6-flash",
     "schema_name": "FlatEntries",
     "schema_sha256": "ff1e47033cdedea26aadcdcbea0624e08673a5dc4b54ab95bd1e824529da6dfd",
     "schema_version": "1.0",

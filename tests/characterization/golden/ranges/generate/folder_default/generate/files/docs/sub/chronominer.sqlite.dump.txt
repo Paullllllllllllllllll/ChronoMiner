@@ -75,7 +75,7 @@
     },
     "model": {
       "source": "settings",
-      "value": "gpt-4o"
+      "value": "gpt-5.2"
     },
     "recursive": {
       "source": "flag",
@@ -101,7 +101,7 @@
   "idx": 0,
   "kind": "range",
   "label": null,
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "generated",
   "provenance": null,
   "provider": "",

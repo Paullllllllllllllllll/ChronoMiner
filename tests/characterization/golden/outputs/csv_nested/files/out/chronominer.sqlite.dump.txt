@@ -22,7 +22,7 @@
     "chunking_method": "auto",
     "chunking_text_version": 2,
     "document_total_chunks": 1,
-    "model_name": "gpt-4o",
+    "model_name": "gpt-5.2",
     "schema_name": "NestedEntries"
   },
   "run_id": "<run-1>",
@@ -82,7 +82,7 @@
   ],
   "idx": 0,
   "kind": "chunk",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "run_id": "<run-1>",
   "schema_name": "NestedEntries",
@@ -111,7 +111,7 @@
   "f_tags": [],
   "idx": 0,
   "kind": "chunk",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "run_id": "<run-1>",
   "schema_name": "NestedEntries",
@@ -162,7 +162,7 @@
   "idx": 0,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": {
     "additional_kwargs": {},
@@ -199,7 +199,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "gpt-4o",
+      "model_name": "gpt-5.2",
       "status": "completed"
     },
     "tool_calls": [],
@@ -334,7 +334,7 @@
     },
     "model.model": {
       "source": "settings",
-      "value": "gpt-4o"
+      "value": "gpt-5.2"
     },
     "model.openrouter_provider": {
       "source": "default",
@@ -475,7 +475,7 @@
   "idx": 0,
   "kind": "chunk",
   "label": "1-17",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "provenance": {
     "chunk_range": [
@@ -505,7 +505,7 @@
   "chunk_index": 1,
   "document": "ledger",
   "entry_index": 0,
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "name": "Granary of Basel",
   "notes": null,
   "place": {
@@ -526,7 +526,7 @@
   "chunk_index": 1,
   "document": "ledger",
   "entry_index": 1,
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "name": "Mill at Liestal",
   "notes": "Rebuilt after the flood.",
   "place": {
@@ -548,7 +548,7 @@
   "error": null,
   "error_type": null,
   "label": "1-17",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "output_text": {
     "contains_no_content_of_requested_type": false,

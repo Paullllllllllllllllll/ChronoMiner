@@ -1,5 +1,20 @@
 # Changelog
 
+- **v1.23.0** (24 December 2026) -- The model tables are brought up to 24 December 2026.
+  Gemini Helium gets its own thinking levels and its output limit of 65,536 tokens
+  instead of 8,192, which cut long pages short; Gemini Carbon is held to the 32,768
+  tokens that every kind of call accepts; Claude Mythos 5, `chat-latest`, the OpenAI
+  cyber, healthcare and legal models, Gemini 3.5 Flash-Lite, the Gemini `-latest`
+  aliases and GLM-5.4 have entries of their own. Models that OpenAI, Anthropic or Google
+  mark as deprecated, retired or shut down leave the tables, among them GPT-4o, GPT-4.1,
+  GPT-5, GPT-5.1, the o-series, Claude Sonnet 4.5 and Opus 4.5 and Gemini 2.5 Flash and
+  Pro: such a name now gets the conservative profile of an unknown model, so a run on
+  images or PDFs stops at planning. OpenRouter models take their abilities from a dated
+  copy of OpenRouter's model list, one entry per model id, so that models such as Llama
+  4, Mistral 5 and Muse are accepted for images, and a documented effort level is sent
+  as it is, `max` included, instead of as a token budget. Gemini models that document
+  `xhigh` receive it, and Gemini 2.5 Flash-Lite now follows the reasoning effort. The
+  model suggestions of the wizard name current models.
 - **v1.22.2** (24 December 2026) -- Runs spend less time on their own work, most of all
   runs over many short documents and over scans. Writes that wait together share one
   commit, and page images that are wanted faster than one process renders them are built

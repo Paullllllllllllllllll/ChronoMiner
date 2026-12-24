@@ -320,8 +320,8 @@ def test_google_json_format_sends_no_json_schema() -> None:
     [
         ("openai", "gpt-5.6-luna", "schema"),
         ("anthropic", "claude-sonnet-4-6", "schema"),
-        ("google", "gemini-2.5-flash", "schema"),
-        ("openai", "o3-deep-research", "json"),
+        ("google", "gemini-3.6-flash", "schema"),
+        ("openai", "gpt-5.2-pro", "json"),
         ("anthropic", "claude-3-5-haiku", "json"),
     ],
 )
@@ -345,9 +345,9 @@ _EFFORTS = ("none", "low", "high", "max")
         ("claude-opus-5-5", None),
         ("claude-sonnet-4-6", None),
         ("claude-opus-4-5", None),
-        ("claude-sonnet-4-5", None),
+        ("claude-haiku-4-5", None),
         ("claude-opus-4-1", 2000),
-        ("claude-sonnet-4-5", 1200),
+        ("claude-haiku-4-5", 1200),
         ("claude-3-5-haiku", None),
     ],
 )
@@ -376,7 +376,7 @@ def test_anthropic_batch_thinking_matches_the_sync_client(
 def test_anthropic_batch_thinking_follows_the_effort() -> None:
     budgets = {
         effort: plan(
-            "anthropic", flags={"reasoning_effort": effort}, model="claude-sonnet-4-5"
+            "anthropic", flags={"reasoning_effort": effort}, model="claude-haiku-4-5"
         )
         for effort in ("none", "low", "high")
     }
@@ -419,7 +419,7 @@ def test_anthropic_batch_body_without_effort_ignores_the_level() -> None:
 
 @pytest.mark.parametrize("effort", _EFFORTS)
 @pytest.mark.parametrize(
-    "model", ["gemini-3-flash-preview", "gemini-3.1-pro", "gemini-2.5-flash"]
+    "model", ["gemini-3-flash-preview", "gemini-3.1-pro", "gemini-2.5-flash-lite"]
 )
 def test_google_batch_thinking_matches_the_sync_client(effort: str, model: str) -> None:
     spec = model_spec("google", model, reasoning_effort=effort)
@@ -437,7 +437,7 @@ def test_google_batch_thinking_matches_the_sync_client(effort: str, model: str) 
     assert body["config"].get("thinking_config") == expected
     if model == "gemini-3-flash-preview" and effort == "low":
         assert expected == {"thinking_level": "low"}
-    if model == "gemini-2.5-flash" and effort == "high":
+    if model == "gemini-2.5-flash-lite" and effort == "high":
         assert budget is not None
 
 
@@ -450,7 +450,7 @@ def test_openai_batch_body_carries_the_effort_and_no_thinking(effort: str) -> No
 
 
 def test_openai_samplers_match_the_sync_client() -> None:
-    spec = model_spec("openai", "gpt-4o", temperature=0.2)
+    spec = model_spec("openai", "gpt-unlisted", temperature=0.2)
     kwargs = constructor_kwargs(spec, Settings())
 
     body = build_plan(spec, Settings(), schema=SCHEMA.schema).body(REQUEST)
@@ -463,7 +463,7 @@ def test_openai_samplers_match_the_sync_client() -> None:
 
 
 @pytest.mark.parametrize(
-    "model", ["gemini-3-flash-preview", "gemini-3.1-pro", "gemini-2.5-flash"]
+    "model", ["gemini-3-flash-preview", "gemini-3.1-pro", "gemini-2.5-flash-lite"]
 )
 def test_google_samplers_match_the_sync_client(model: str) -> None:
     spec = model_spec(
@@ -491,7 +491,7 @@ def test_anthropic_batch_top_k_matches_the_sync_client(
     effort: str, sent: int | None
 ) -> None:
     spec = model_spec(
-        "anthropic", "claude-sonnet-4-5", reasoning_effort=effort, top_k=20
+        "anthropic", "claude-haiku-4-5", reasoning_effort=effort, top_k=20
     )
     kwargs = constructor_kwargs(spec, Settings())
 
@@ -610,7 +610,10 @@ def test_a_model_without_image_input_gets_no_context_image(
     image = tmp_path / "context.png"
     Image.new("L", (40, 40), "white").save(image)
     built = plan(
-        "openai", model="o3-mini", context_image=image, context="Register of 1791."
+        "openai",
+        model="gpt-6.2-cyber",
+        context_image=image,
+        context="Register of 1791.",
     )
     text = json.dumps(built.body(TEXT_REQUEST))
     assert built.context_image is None
@@ -620,7 +623,7 @@ def test_a_model_without_image_input_gets_no_context_image(
 
 
 def test_original_detail_becomes_high_where_the_model_lacks_it() -> None:
-    body = plan("openai", model="gpt-4o", detail="original").body(REQUEST)
+    body = plan("openai", model="gpt-5.2", detail="original").body(REQUEST)
     assert body["input"][1]["content"][-1]["detail"] == "high"
 
 

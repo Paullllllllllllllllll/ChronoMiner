@@ -7,7 +7,7 @@ carries the ``json_schema`` binding (``structured`` in ``requests.json``),
 or a ``function_calling`` binding for Llama through OpenRouter. The schema
 text is always in the system prompt; the ``inject_schema_into_prompt: false``
 override becomes ``--response-format schema``. A model without structured
-outputs (``o3-deep-research``) gets prompted JSON and answers plain text,
+outputs (``gpt-5.2-pro``) gets prompted JSON and answers plain text,
 which the tool parses. The remaining cases pin a fenced or prefixed answer,
 truncated JSON, an empty answer and an answer that reports no content of the
 requested type. Truncated JSON is not retried: the raw text lands in ``_output.json``
@@ -39,7 +39,7 @@ NO_INJECT = {"model_config": {"extraction_model": {"inject_schema_into_prompt": 
 ENFORCED_NAME = "ExtractionSchema"
 """Name every enforced schema carries, whatever the schema file says."""
 NO_CONTENT = {"contains_no_content_of_requested_type": True, "entries": []}
-PROMPTED_MODEL = "o3-deep-research"
+PROMPTED_MODEL = "gpt-5.2-pro"
 """An OpenAI model without structured outputs (its model page says so)."""
 
 Script = Callable[[FakeLLM], None]

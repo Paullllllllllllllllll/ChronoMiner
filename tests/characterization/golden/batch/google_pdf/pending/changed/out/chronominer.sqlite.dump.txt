@@ -39,7 +39,7 @@
         "max_image_bytes": 20000000,
         "max_pixels_per_page": 24000000,
         "media_resolution": "high",
-        "model_name": "gemini-2.5-flash",
+        "model_name": "gemini-3.6-flash",
         "native_fallback_dpi": 300,
         "payload_format": "jpeg",
         "provider": "google",
@@ -48,15 +48,15 @@
         "resolved_detail": "high",
         "target_dpi": 72
       },
-      "image_settings_fingerprint": "c73398d2d4b4033f4b90faff06d18a1bac7a774dc76f9ed8045b39f1dbf6bff5",
-      "model_name": "gemini-2.5-flash",
+      "image_settings_fingerprint": "fba00151f5b92afe89892354397ea7ae04273f0431d6322962b1a1c1a7cd4571",
+      "model_name": "gemini-3.6-flash",
       "model_type": "google",
       "pillow_version": "<version>",
       "pymupdf_version": "<version>",
       "source_file": "book.pdf",
       "source_sha256": "<sha256>"
     },
-    "model_name": "gemini-2.5-flash",
+    "model_name": "gemini-3.6-flash",
     "schema_name": "FlatEntries"
   },
   "run_id": "<run-1>",
@@ -83,7 +83,7 @@
     "max_image_bytes": 20000000,
     "max_pixels_per_page": 24000000,
     "media_resolution": "high",
-    "model_name": "gemini-2.5-flash",
+    "model_name": "gemini-3.6-flash",
     "model_type": "google",
     "native_fallback_dpi": 300,
     "payload_format": "jpeg",
@@ -235,7 +235,7 @@
     },
     "model.model": {
       "source": "flag",
-      "value": "gemini-2.5-flash"
+      "value": "gemini-3.6-flash"
     },
     "model.openrouter_provider": {
       "source": "default",
@@ -371,6 +371,9 @@
             "inline_data": {
               "data": "<omitted base64, 18880 chars>",
               "mime_type": "image/jpeg"
+            },
+            "media_resolution": {
+              "level": "MEDIA_RESOLUTION_HIGH"
             }
           }
         ],
@@ -475,11 +478,9 @@
         "type": "object"
       },
       "response_mime_type": "application/json",
-      "temperature": 0.0,
       "thinking_config": {
-        "thinking_budget": 2048
-      },
-      "top_p": 1.0
+        "thinking_level": "high"
+      }
     },
     "system_instruction": {
       "parts": [
@@ -507,6 +508,9 @@
             "inline_data": {
               "data": "<omitted base64, 18880 chars>",
               "mime_type": "image/jpeg"
+            },
+            "media_resolution": {
+              "level": "MEDIA_RESOLUTION_HIGH"
             }
           }
         ],
@@ -611,11 +615,9 @@
         "type": "object"
       },
       "response_mime_type": "application/json",
-      "temperature": 0.0,
       "thinking_config": {
-        "thinking_budget": 2048
-      },
-      "top_p": 1.0
+        "thinking_level": "high"
+      }
     },
     "system_instruction": {
       "parts": [
@@ -640,7 +642,7 @@
   "finalized_at": null,
   "intent_at": "<datetime>",
   "last_checked_at": "<datetime>",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "part": 1,
   "provider": "google",
   "provider_status": "JOB_STATE_RUNNING",
@@ -662,7 +664,7 @@
   "idx": 0,
   "kind": "chunk",
   "label": "page_0001",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "outcome": null,
   "provenance": {
     "chunk_range": null,
@@ -706,7 +708,7 @@
   "idx": 1,
   "kind": "chunk",
   "label": "page_0002",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "outcome": null,
   "provenance": {
     "chunk_range": null,
@@ -751,7 +753,7 @@
   "error": null,
   "error_type": null,
   "label": "page_0001",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "outcome": null,
   "output_text": null,
   "provider": "google",
@@ -769,7 +771,7 @@
   "error": null,
   "error_type": null,
   "label": "page_0002",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "outcome": null,
   "output_text": null,
   "provider": "google",

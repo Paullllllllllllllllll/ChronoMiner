@@ -22,7 +22,7 @@
     "chunking_method": "auto",
     "chunking_text_version": 2,
     "document_total_chunks": 2,
-    "model_name": "gemini-2.5-flash",
+    "model_name": "gemini-3.6-flash",
     "schema_name": "FlatEntries"
   },
   "run_id": "<run-1>",
@@ -176,7 +176,7 @@
     },
     "model.model": {
       "source": "flag",
-      "value": "gemini-2.5-flash"
+      "value": "gemini-3.6-flash"
     },
     "model.openrouter_provider": {
       "source": "default",
@@ -392,11 +392,9 @@
         "type": "object"
       },
       "response_mime_type": "application/json",
-      "temperature": 0.0,
       "thinking_config": {
-        "thinking_budget": 2048
-      },
-      "top_p": 1.0
+        "thinking_level": "high"
+      }
     },
     "system_instruction": {
       "parts": [
@@ -522,11 +520,9 @@
         "type": "object"
       },
       "response_mime_type": "application/json",
-      "temperature": 0.0,
       "thinking_config": {
-        "thinking_budget": 2048
-      },
-      "top_p": 1.0
+        "thinking_level": "high"
+      }
     },
     "system_instruction": {
       "parts": [
@@ -546,7 +542,7 @@
   "finalized_at": null,
   "intent_at": "<datetime>",
   "last_checked_at": null,
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "part": 1,
   "provider": "google",
   "provider_status": null,
@@ -568,7 +564,7 @@
   "idx": 0,
   "kind": "chunk",
   "label": "1-18",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "outcome": null,
   "provenance": {
     "chunk_range": [
@@ -596,7 +592,7 @@
   "idx": 1,
   "kind": "chunk",
   "label": "19-35",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "outcome": null,
   "provenance": {
     "chunk_range": [
@@ -625,7 +621,7 @@
   "error": null,
   "error_type": null,
   "label": "1-18",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "outcome": null,
   "output_text": null,
   "provider": "google",
@@ -643,7 +639,7 @@
   "error": null,
   "error_type": null,
   "label": "19-35",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "outcome": null,
   "output_text": null,
   "provider": "google",

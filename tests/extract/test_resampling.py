@@ -22,8 +22,8 @@ from chronominer.output.store import image_settings_record
 
 MODELS = [
     ("anthropic", "claude-sonnet-4.5"),
-    ("google", "gemini-2.5-flash"),
-    ("openai", "gpt-4o"),
+    ("google", "gemini-3.6-flash"),
+    ("openai", "gpt-5.2"),
 ]
 
 
@@ -97,7 +97,7 @@ def test_settings_and_fingerprint_stay_free_of_the_filter(
 
 
 def test_pdf_pages_carry_the_lanczos_filter(tmp_path: Path) -> None:
-    img_cfg, model_type, section = resolve_image_settings("openai", "gpt-4o")
+    img_cfg, model_type, section = resolve_image_settings("openai", "gpt-5.2")
     pdf = tmp_path / "doc.pdf"
     with pymupdf.open() as doc:
         doc.new_page()

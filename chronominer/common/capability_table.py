@@ -4,18 +4,20 @@
 with the records of :mod:`.capability_facts` applied: structural records
 add, drop or re-match rules, and each fact sets one field of the rule that
 resolves a named id to the value the lab's documentation states (read on
-01.11.2026). Ids no rule matches, and ids no lab documents (``gpt-5.3``,
-``gpt-5.3-chat``, ``glm-flash-latest``), get the conservative profile of the
-engine.
+24.12.2026). Ids no rule matches get the conservative profile of the engine;
+these include the models a lab marks as deprecated, retired or shut down and
+ids no lab documents (``gpt-5.3``, ``glm-flash-latest``).
 
 Rules are matched in order against the lowercased id after a ``provider:`` or
 ``models/`` prefix is removed; the first match wins, so specific prefixes
 precede general ones. ``vendor/model`` ids resolve through the OpenRouter
-rules. :func:`build_table` adds a tool's :class:`TableExtension`: rules
-matched before the shared ones and extra keys for the ``extras`` of named
-families (ChronoTranscriber's audio flags use it). :data:`AUDIO_FAMILIES`
-lists the families that take audio input and :data:`SPEECH_TO_TEXT_FAMILIES`
-those served only by OpenAI's transcription endpoint.
+rules; :data:`ROUTED_MODELS` then replaces the fields known for an exact id,
+from the stored copy of OpenRouter's catalog (:mod:`.openrouter_catalog`) and
+the corrections in ``ROUTED_FACTS``. :func:`build_table` adds a tool's
+:class:`TableExtension`: rules matched before the shared ones and extra keys
+for the ``extras`` of named families (ChronoTranscriber's audio flags use it).
+:data:`AUDIO_FAMILIES` lists the families that take audio input and
+:data:`SPEECH_TO_TEXT_FAMILIES` those served only by OpenAI's transcription endpoint.
 """
 
 from __future__ import annotations
@@ -33,7 +35,16 @@ from .capabilities import (
     detect_provider,
     split_model_id,
 )
-from .capability_facts import FACTS, STRUCTURE, AddRule, DropRule, Fact, Rematch
+from .capability_facts import (
+    FACTS,
+    ROUTED_FACTS,
+    STRUCTURE,
+    AddRule,
+    DropRule,
+    Fact,
+    Rematch,
+)
+from .openrouter_catalog import load_catalog, model_of
 
 __all__ = [
     "AUDIO_FAMILIES",
@@ -42,6 +53,7 @@ __all__ = [
     "ORIGINAL_MAX_SIDE",
     "OUTPUT_LIMIT_FAMILIES",
     "PROVIDERS",
+    "ROUTED_MODELS",
     "SPEECH_TO_TEXT_FAMILIES",
     "TABLE",
     "TableExtension",
@@ -127,7 +139,6 @@ _OPENROUTER: _Fields = {
 
 _LARGE_GPT: _Fields = {"max_context_tokens": 1050000, "max_output_tokens": 128000}
 _GPT5: _Fields = {"max_context_tokens": 400000, "max_output_tokens": 128000}
-_GPT5_CHAT: _Fields = {**_GPT5, "max_output_tokens": 16384}
 _ORIGINAL: _Fields = {"supports_original_image_detail": True}
 _PATCH_CAP: _Fields = {**_ORIGINAL, "image_original_patch_cap_30k": True}
 _ADAPTIVE: _Fields = {
@@ -140,6 +151,34 @@ _ADAPTIVE: _Fields = {
 _CLAUDE_45: _Fields = {**_REASONING, "supports_top_p": False}
 _GEMINI_THINKING: _Fields = {**_REASONING, "max_output_tokens": 65536}
 _GEMMA: _Fields = {**_REASONING, "max_context_tokens": 262144}
+
+_RETIRED_CLAUDE = (
+    "claude-2",
+    "claude-3",
+    "claude-instant",
+    "claude-mythos-preview",
+    "claude-opus-4",
+    "claude-sonnet-4",
+)
+"""Parts of the Claude ids Anthropic lists as deprecated or retired
+(platform.claude.com/docs/en/about-claude/model-deprecations). The current 4.x
+models match rules of their own before the general one."""
+_RETIRED_GEMINI = (
+    "gemini-1",
+    "gemini-2",
+    "gemini-3-pro-preview",
+    "gemini-3.0-pro",
+    "gemini-3-preview",
+    "gemini-3.0-preview",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3-1-flash-lite-preview",
+    "gemini-4-argon",
+)
+"""Parts of the Gemini ids Google lists as deprecated
+(aistudio.google.com/docs/deprecations). Gemini 2.5 Flash-Lite and 2.5 Flash
+Image match rules of their own before the general one."""
+_LIVE_GEMINI = ("-live", "native-audio")
+"""Parts of the Gemini ids only the Live API serves."""
 
 
 def _rule(
@@ -213,59 +252,23 @@ def _openai_rules() -> tuple[FamilyRule, ...]:
         ),
         *_rules(_OPENAI_REASONING, "gpt-5.5-pro", **_LARGE_GPT),
         *_rules(_OPENAI_REASONING, "gpt-5.5", "gpt-5.4-pro", **_LARGE_GPT, **_ORIGINAL),
-        *_rules(_OPENAI_REASONING, "gpt-5.4-mini", "gpt-5.4-nano", **_GPT5),
-        *_rules(_OPENAI_REASONING, "gpt-5.4", **_LARGE_GPT, **_ORIGINAL),
-        *_rules(_OPENAI_STANDARD, "gpt-5.3-codex", **_GPT5, **_TEXT_ONLY),
-        *_rules(_OPENAI_STANDARD, "gpt-5.3-chat-latest", **_GPT5_CHAT),
-        *_rules(_OPENAI_STANDARD, "gpt-5.3", **_GPT5),
-        *_rules(_OPENAI_STANDARD, "gpt-5.2-codex", **_GPT5, **_TEXT_ONLY),
-        *_rules(
-            _OPENAI_REASONING,
-            "gpt-5.2-chat-latest",
-            "gpt-5.1-chat-latest",
-            "gpt-5-chat-latest",
-            **_GPT5_CHAT,
-        ),
-        *_rules(_OPENAI_REASONING, "gpt-5.2", "gpt-5.1", "gpt-5", **_GPT5),
-        _rule("o4-mini", _OPENAI_REASONING, ("o4-mini", "o4")),
-        *_rules(_OPENAI_REASONING, "o3-pro"),
-        *_rules(_OPENAI_REASONING, "o3-mini", **_TEXT_ONLY),
-        *_rules(_OPENAI_REASONING, "o1-pro", supports_structured_output=False),
-        *_rules(
-            _OPENAI_REASONING,
-            "o1-mini",
-            supports_reasoning_effort=False,
-            **_TEXT_ONLY,
-            **_NO_STRUCTURE,
-            max_context_tokens=128000,
-            max_output_tokens=65536,
+        *_rules(_OPENAI_REASONING, "gpt-5.4-mini", **_GPT5),
+        FamilyRule(
+            "gpt-5.4",
+            {**_OPENAI_REASONING, **_LARGE_GPT, **_ORIGINAL},
+            ("gpt-5.4",),
+            exclude=("gpt-5.4-nano", "gpt-5.4-cyber"),
         ),
         FamilyRule(
-            "o3",
-            {**_OPENAI_REASONING, "supports_structured_output": False},
-            ("o3-",),
-            exact=("o3",),
+            "chat-latest", {**_OPENAI_STANDARD, **_GPT5}, exact=("chat-latest",)
         ),
-        _rule(
-            "o1",
-            _OPENAI_REASONING,
-            ("o1",),
-            supports_reasoning_effort=False,
-            supports_structured_output=False,
+        FamilyRule(
+            "gpt-5.2",
+            {**_OPENAI_REASONING, **_GPT5},
+            ("gpt-5.2",),
+            exclude=("-chat-latest", "-codex"),
         ),
-        _rule(
-            "openai-audio",
-            _OPENAI_AUDIO,
-            ("gpt-transcribe", "gpt-4o-mini-transcribe", "gpt-4o-transcribe"),
-        ),
-        _rule("openai-audio", _OPENAI_AUDIO, ("whisper-1",)),
-        *_rules(_OPENAI_STANDARD, "gpt-4o"),
-        *_rules(
-            _OPENAI_STANDARD,
-            "gpt-4.1",
-            max_context_tokens=1000000,
-            max_output_tokens=32768,
-        ),
+        _rule("openai-audio", _OPENAI_AUDIO, ("gpt-transcribe",)),
     )
 
 
@@ -281,24 +284,8 @@ def _anthropic_rules() -> tuple[FamilyRule, ...]:
         _dotted("claude-opus-4.7", _ANTHROPIC, **high_res),
         _dotted("claude-opus-4.6", _ANTHROPIC, **_ADAPTIVE),
         _dotted("claude-sonnet-4.6", _ANTHROPIC, **_ADAPTIVE),
-        _dotted("claude-opus-4.5", _ANTHROPIC, **_CLAUDE_45, max_output_tokens=64000),
-        _dotted("claude-sonnet-4.5", _ANTHROPIC, **_CLAUDE_45, max_output_tokens=64000),
         _dotted("claude-haiku-4.5", _ANTHROPIC, **_CLAUDE_45, max_output_tokens=64000),
-        _dotted("claude-opus-4.1", _ANTHROPIC, **_REASONING, max_output_tokens=32000),
-        *_rules(_ANTHROPIC, "claude-sonnet-4", **_REASONING, max_output_tokens=64000),
-        *_rules(_ANTHROPIC, "claude-opus-4", **_REASONING, max_output_tokens=32000),
-        _dotted("claude-3.7-sonnet", _ANTHROPIC),
-        _dotted("claude-3.5-sonnet", _ANTHROPIC),
-        _dotted("claude-3.5-haiku", _ANTHROPIC, **_NO_STRUCTURE),
-        *_rules(
-            _ANTHROPIC,
-            "claude-3-opus",
-            "claude-3-sonnet",
-            "claude-3-haiku",
-            **_NO_STRUCTURE,
-            max_output_tokens=4096,
-        ),
-        *_rules(_ANTHROPIC, "claude"),
+        FamilyRule("claude", _ANTHROPIC, ("claude",), exclude=_RETIRED_CLAUDE),
     )
 
 
@@ -318,17 +305,11 @@ def _google_rules() -> tuple[FamilyRule, ...]:
             ("gemini-3.1-pro-preview", "gemini-3-1-pro-preview"),
             **_GEMINI_THINKING,
         ),
-        _rule(
+        FamilyRule(
             "gemini-3.1-flash-lite",
-            _GEMINI,
-            ("gemini-3.1-flash-lite-preview", "gemini-3-1-flash-lite-preview"),
-            max_output_tokens=65536,
-        ),
-        _dotted(
-            "gemini-3.1-flash-lite",
-            _GEMINI,
-            **_GEMINI_THINKING,
-            max_context_tokens=1048576,
+            {**_GEMINI, **_GEMINI_THINKING, "max_context_tokens": 1048576},
+            ("gemini-3-1-flash-lite", "gemini-3.1-flash-lite"),
+            exclude=_RETIRED_GEMINI,
         ),
         _rule(
             "gemini-3.1-flash-image",
@@ -351,23 +332,11 @@ def _google_rules() -> tuple[FamilyRule, ...]:
             **_GEMINI_THINKING,
             max_context_tokens=1048576,
         ),
-        _rule(
-            "gemini-3-pro",
-            _GEMINI,
-            ("gemini-3-pro", "gemini-3.0-pro"),
-            **_GEMINI_THINKING,
-            max_context_tokens=2000000,
-        ),
-        _rule(
-            "gemini-3-preview",
-            _GEMINI,
-            ("gemini-3-preview", "gemini-3.0-preview"),
-            **_GEMINI_THINKING,
-            max_context_tokens=1048576,
-        ),
-        _rule("gemini-3", _GEMINI, ("gemini-3", "gemini-3.0"), **_GEMINI_THINKING),
-        _dotted(
-            "gemini-2.5-pro", _GEMINI, **_GEMINI_THINKING, max_context_tokens=2000000
+        FamilyRule(
+            "gemini-3",
+            {**_GEMINI, **_GEMINI_THINKING},
+            ("gemini-3",),
+            exclude=(*_RETIRED_GEMINI, *_LIVE_GEMINI),
         ),
         _dotted(
             "gemini-2.5-flash-lite",
@@ -375,15 +344,12 @@ def _google_rules() -> tuple[FamilyRule, ...]:
             max_context_tokens=1048576,
             max_output_tokens=65536,
         ),
-        _dotted("gemini-2.5-flash", _GEMINI, max_output_tokens=65536),
-        _rule(
-            "gemini-2.0-flash",
+        FamilyRule(
+            "gemini",
             _GEMINI,
-            ("gemini-2.0-flash", "gemini-2-flash", "gemini-2.0"),
+            ("gemini",),
+            exclude=(*_RETIRED_GEMINI, *_LIVE_GEMINI),
         ),
-        _dotted("gemini-1.5-pro", _GEMINI, max_context_tokens=2000000),
-        _dotted("gemini-1.5-flash", _GEMINI),
-        *_rules(_GEMINI, "gemini"),
     )
 
 
@@ -497,7 +463,8 @@ PROVIDERS: tuple[ProviderRule, ...] = (
     ProviderRule("google", prefixes=("gemini", "gemma"), contains=("google",)),
     # whisper-1 is an OpenAI model (developers.openai.com/api/docs/models/whisper-1).
     ProviderRule(
-        "openai", prefixes=("gpt", "o1", "o3", "o4", "chatgpt", "text-", "whisper")
+        "openai",
+        prefixes=("gpt", "o1", "o3", "o4", "chat", "text-", "whisper"),
     ),
     ProviderRule(
         "openrouter", contains=("llama", "mistral", "mixtral", "qwen", "deepseek")
@@ -579,6 +546,26 @@ FAMILIES: tuple[FamilyRule, ...] = apply_facts(BASE_FAMILIES)
 """The shared family rules, in match order."""
 
 
+def _routed_models(
+    catalog: Mapping[str, Mapping[str, Any]],
+    models: Mapping[str, str],
+    facts: Iterable[Fact],
+) -> Mapping[str, Mapping[str, Any]]:
+    """Return *catalog* with *facts* applied to each id whose model they name."""
+    routed = {name: dict(fields) for name, fields in catalog.items()}
+    for fact in facts:
+        for name, fields in routed.items():
+            if models[name] in fact.ids:
+                fields[fact.field] = fact.value
+    return MappingProxyType(routed)
+
+
+ROUTED_MODELS: Mapping[str, Mapping[str, Any]] = _routed_models(
+    load_catalog(), model_of(), ROUTED_FACTS
+)
+"""The fields known for exact OpenRouter ids: the catalog, then the facts."""
+
+
 def _documented_limits(
     rules: tuple[FamilyRule, ...], facts: Iterable[Fact] = FACTS
 ) -> frozenset[str]:
@@ -600,23 +587,20 @@ AUDIO_FAMILIES: frozenset[str] = frozenset(
         "gemini-4-carbon",
         "gemini-4-neon",
         "gemini-4-hydrogen",
-        "gemini-4-argon",
+        "gemini-helium",
+        "gemini-latest",
+        "gemini-3.5-transcribe",
+        "gemini-transcribe-1",
         "gemini-3.8-flash",
         "gemini-3.7-flash",
         "gemini-3.6-flash",
         "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
         "gemini-3.1-pro",
         "gemini-3.1-flash-lite",
         "gemini-3-flash",
-        "gemini-3-pro",
-        "gemini-3-preview",
         "gemini-3",
-        "gemini-2.5-pro",
         "gemini-2.5-flash-lite",
-        "gemini-2.5-flash",
-        "gemini-2.0-flash",
-        "gemini-1.5-pro",
-        "gemini-1.5-flash",
         "gemini",
     }
 )
@@ -665,8 +649,14 @@ def build_table(extension: TableExtension | None = None) -> CapabilityTable:
         _with_extras(rule, extension.family_extras.get(rule.family))
         for rule in FAMILIES
     )
-    return CapabilityTable(families=(*extension.rules, *families), providers=PROVIDERS)
+    return CapabilityTable(
+        families=(*extension.rules, *families),
+        providers=PROVIDERS,
+        routed_models=ROUTED_MODELS,
+    )
 
 
-TABLE = CapabilityTable(families=FAMILIES, providers=PROVIDERS)
+TABLE = CapabilityTable(
+    families=FAMILIES, providers=PROVIDERS, routed_models=ROUTED_MODELS
+)
 """The shared table without a tool's extension."""

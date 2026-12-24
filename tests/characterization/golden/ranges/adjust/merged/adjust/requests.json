@@ -26,7 +26,7 @@
           "role": "human"
         }
       ],
-      "model": "gpt-4o",
+      "model": "gpt-5.2",
       "provider": "openai",
       "role": "adjust",
       "structured": {
@@ -73,7 +73,7 @@
           "role": "human"
         }
       ],
-      "model": "gpt-4o",
+      "model": "gpt-5.2",
       "provider": "openai",
       "role": "adjust",
       "structured": {
@@ -120,7 +120,7 @@
           "role": "human"
         }
       ],
-      "model": "gpt-4o",
+      "model": "gpt-5.2",
       "provider": "openai",
       "role": "adjust",
       "structured": {
@@ -167,7 +167,7 @@
           "role": "human"
         }
       ],
-      "model": "gpt-4o",
+      "model": "gpt-5.2",
       "provider": "openai",
       "role": "adjust",
       "structured": {
@@ -214,7 +214,7 @@
           "role": "human"
         }
       ],
-      "model": "gpt-4o",
+      "model": "gpt-5.2",
       "provider": "openai",
       "role": "adjust",
       "structured": {
@@ -243,14 +243,22 @@
         "api_key": "<env:OPENAI_API_KEY>",
         "disabled_params": {
           "frequency_penalty": null,
-          "presence_penalty": null
+          "presence_penalty": null,
+          "temperature": null,
+          "top_p": null
         },
+        "frequency_penalty": null,
         "http_async_client": "<_DefaultAsyncHttpxClient>",
         "http_client": "<_DefaultHttpxClient>",
+        "max_completion_tokens": 4096,
         "max_retries": 0,
-        "max_tokens": 4096,
-        "model": "gpt-4o",
-        "temperature": 0.0,
+        "model": "gpt-5.2",
+        "presence_penalty": null,
+        "reasoning": {
+          "effort": "xhigh"
+        },
+        "service_tier": "default",
+        "temperature": null,
         "timeout": {
           "httpx.Timeout": {
             "connect": 10.0,
@@ -259,8 +267,9 @@
             "write": 30.0
           }
         },
-        "top_p": 1.0,
-        "use_responses_api": true
+        "top_p": null,
+        "use_responses_api": true,
+        "verbosity": "medium"
       },
       "provider": "openai"
     }

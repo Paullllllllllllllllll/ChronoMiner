@@ -23,15 +23,14 @@ from chronominer.spec import MODEL_SUGGESTIONS
 @pytest.mark.parametrize(
     ("model", "family", "limit"),
     [
-        ("claude-opus-4-1-20250805", "claude-opus-4.1", 32000),
-        ("claude-sonnet-4-5-20250929", "claude-sonnet-4.5", 64000),
+        ("claude-haiku-4-5-20251001", "claude-haiku-4.5", 64000),
         ("claude-opus-4-6", "claude-opus-4.6", 128000),
     ],
 )
 def test_claude_4_rules_keep_specific_versions_first(
     model: str, family: str, limit: int
 ) -> None:
-    """Sonnet 4 and Opus 4 have their own rows; 4.1 to 4.6 still match first."""
+    """The current 4.x models match before the general Claude row."""
     caps = detect_capabilities(model)
     assert caps.family == family
     assert caps.max_output_tokens == limit
@@ -84,7 +83,7 @@ def test_gpt_6_1_sol_takes_the_gpt_6_sol_profile(model: str) -> None:
     assert same == sol
 
 
-@pytest.mark.parametrize("model", ["gpt-5.4-mini", "gpt-5.4-nano", "gpt-5.4-pro"])
+@pytest.mark.parametrize("model", ["gpt-5.4-mini", "gpt-5.4-pro"])
 def test_longer_prefix_wins_over_shorter_family(model: str) -> None:
     """A variant id matches its own family, not the 'gpt-5.4' prefix."""
     assert detect_capabilities(model).family == model
@@ -98,9 +97,9 @@ def test_model_suggestions_resolve_to_known_rows() -> None:
 
 
 def test_a_provider_override_keeps_the_family_and_names_the_provider() -> None:
-    caps = detect_capabilities("claude-sonnet-4-5", "openrouter")
+    caps = detect_capabilities("claude-haiku-4-5", "openrouter")
 
-    assert caps.family == "claude-sonnet-4.5"
+    assert caps.family == "claude-haiku-4.5"
     assert caps.provider_name == "anthropic"
 
 

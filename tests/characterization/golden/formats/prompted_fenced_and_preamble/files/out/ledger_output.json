@@ -3,7 +3,7 @@
     "chunking_method": "auto",
     "chunking_text_version": 2,
     "document_total_chunks": 4,
-    "model_name": "o3-deep-research",
+    "model_name": "gpt-5.2-pro",
     "schema_name": "FlatEntries",
     "schema_sha256": "ff1e47033cdedea26aadcdcbea0624e08673a5dc4b54ab95bd1e824529da6dfd",
     "schema_version": "1.0",
@@ -22,7 +22,7 @@
       "response": {
         "output_text": "```json\n{\"contains_no_content_of_requested_type\": false, \"entries\": [{\"record_id\": \"record_id record-0\", \"item\": \"item record-0\", \"quantity\": 1.5, \"price\": 1.5, \"date\": \"date record-0\", \"source_page\": \"source_page record-0\", \"notes\": \"notes record-0\"}]}\n```",
         "response_data": {
-          "model": "o3-deep-research",
+          "model": "gpt-5.2-pro",
           "provider": "openai",
           "usage": {
             "cached_tokens": 0,
@@ -51,7 +51,7 @@
       "response": {
         "output_text": "Here are the extracted records:\n\n{\"contains_no_content_of_requested_type\": false, \"entries\": [{\"record_id\": \"record_id record-3\", \"item\": \"item record-3\", \"quantity\": 4.5, \"price\": 4.5, \"date\": \"date record-3\", \"source_page\": \"source_page record-3\", \"notes\": \"notes record-3\"}]}",
         "response_data": {
-          "model": "o3-deep-research",
+          "model": "gpt-5.2-pro",
           "provider": "openai",
           "usage": {
             "cached_tokens": 0,
@@ -93,7 +93,7 @@
           ]
         },
         "response_data": {
-          "model": "o3-deep-research",
+          "model": "gpt-5.2-pro",
           "provider": "openai",
           "usage": {
             "cached_tokens": 0,
@@ -135,7 +135,7 @@
           ]
         },
         "response_data": {
-          "model": "o3-deep-research",
+          "model": "gpt-5.2-pro",
           "provider": "openai",
           "usage": {
             "cached_tokens": 0,

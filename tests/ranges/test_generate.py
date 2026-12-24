@@ -47,13 +47,13 @@ def test_empty_input_has_no_phantom_range() -> None:
 
 def test_a_line_over_the_limit_forms_its_own_range() -> None:
     lines = ["short", "word " * 200, "short"]
-    assert token_ranges(lines, 20, "gpt-4o") == [(1, 1), (2, 2), (3, 3)]
+    assert token_ranges(lines, 20, "gpt-5.2") == [(1, 1), (2, 2), (3, 3)]
 
 
 def test_unknown_models_and_special_tokens_count() -> None:
     lines = ["plain text", "a literal <|endoftext|> marker", "more"]
     assert token_ranges(lines, 10_000, "no-such-model") == [(1, 3)]
-    _assert_tiles(token_ranges(lines, 6, "gpt-4o"), 3)
+    _assert_tiles(token_ranges(lines, 6, "gpt-5.2"), 3)
 
 
 def test_auto_ranges_match_token_ranges() -> None:
@@ -71,7 +71,7 @@ def test_chunk_texts_join_lines_with_newlines(tmp_path: Path) -> None:
 def test_ranges_for_file_reads_non_utf8(tmp_path: Path) -> None:
     path = tmp_path / "latin1.txt"
     path.write_bytes(("Küchen Meisterey\n" * 20).encode("cp1252"))
-    ranges = ranges_for_file(path, 10, "gpt-4o")
+    ranges = ranges_for_file(path, 10, "gpt-5.2")
     _assert_tiles(ranges, 20)
 
 
@@ -90,10 +90,10 @@ async def test_generate_files_records_and_renders_the_ranges(tmp_path: Path) -> 
     notes = make_text_file(tmp_path / "docs" / "sub" / "notes.md", 2)
     ranges_path(ledger).write_text("(1, 3)\n(4, 9)\n", encoding="utf-8")
 
-    reports = await generate_files([ledger, notes], chunk_tokens=60, model="gpt-4o")
+    reports = await generate_files([ledger, notes], chunk_tokens=60, model="gpt-5.2")
 
     assert [report.ok for report in reports] == [True, True]
-    expected = ranges_for_file(ledger, 60, "gpt-4o")
+    expected = ranges_for_file(ledger, 60, "gpt-5.2")
     assert read_ranges(ranges_path(ledger)) == expected
     assert reports[0].total == reports[0].written == len(expected)
     _assert_tiles(read_ranges(ranges_path(notes)), 11)
@@ -103,10 +103,10 @@ async def test_generate_files_records_and_renders_the_ranges(tmp_path: Path) -> 
 
 async def test_generate_files_writes_the_selected_ranges(tmp_path: Path) -> None:
     ledger = make_text_file(tmp_path / "ledger.txt", 12)
-    every = ranges_for_file(ledger, 60, "gpt-4o")
+    every = ranges_for_file(ledger, 60, "gpt-5.2")
 
     (report,) = await generate_files(
-        [ledger], chunk_tokens=60, model="gpt-4o", pages=parse_page_range("last:2")
+        [ledger], chunk_tokens=60, model="gpt-5.2", pages=parse_page_range("last:2")
     )
 
     assert (report.total, report.written) == (len(every), 2)
@@ -117,12 +117,12 @@ async def test_generate_files_keeps_the_ranges_of_a_text_without_ranges(
     tmp_path: Path,
 ) -> None:
     ledger = make_text_file(tmp_path / "ledger.txt", 12)
-    await generate_files([ledger], chunk_tokens=60, model="gpt-4o")
+    await generate_files([ledger], chunk_tokens=60, model="gpt-5.2")
     before = read_ranges(ranges_path(ledger))
     stored = read_rows(tmp_path / DATABASE_NAME, "units")
     ledger.write_text("", encoding="utf-8")
 
-    (report,) = await generate_files([ledger], chunk_tokens=60, model="gpt-4o")
+    (report,) = await generate_files([ledger], chunk_tokens=60, model="gpt-5.2")
 
     assert not report.ok
     assert "No line ranges" in str(report.error)
@@ -134,7 +134,7 @@ async def test_generate_files_reports_a_failed_file(tmp_path: Path) -> None:
     missing = tmp_path / "missing.txt"
     good = make_text_file(tmp_path / "good.txt", 2)
 
-    reports = await generate_files([missing, good], chunk_tokens=60, model="gpt-4o")
+    reports = await generate_files([missing, good], chunk_tokens=60, model="gpt-5.2")
 
     assert [report.ok for report in reports] == [False, True]
     assert reports[0].error

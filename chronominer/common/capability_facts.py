@@ -8,9 +8,14 @@ naming its source (the lab's page, read on the date the record states):
   *like*, or starts empty.
 - :data:`FACTS` sets one field to one value in the rule that resolves each id.
 
-Structure records apply first, in order, then the facts. An id names a model
-as a user would; the record changes the whole rule that resolves it. A later
-change in the vendors' documentation is a one-line edit here.
+A third list, :data:`ROUTED_FACTS`, corrects the stored copy of OpenRouter's
+catalog (:mod:`.openrouter_catalog`) for exact ids.
+
+Models a vendor marks as deprecated, retired or shut down have no records and
+resolve to no rule. Structure records apply first, in order, then the facts.
+An id names a model as a user would; the record changes the whole rule that
+resolves it. A later change in the vendors' documentation is a one-line edit
+here.
 """
 
 from __future__ import annotations
@@ -20,6 +25,7 @@ from typing import Any
 
 __all__ = [
     "FACTS",
+    "ROUTED_FACTS",
     "STRUCTURE",
     "AddRule",
     "DropRule",
@@ -81,15 +87,17 @@ _AN = "platform.claude.com/docs/en/"
 _GG = "ai.google.dev/gemini-api/docs/"
 _OR = "openrouter.ai/api/v1/models, entry "
 _ZAI = "docs.z.ai/guides/vlm/"
+_ZAI_LLM = "docs.z.ai/guides/llm/"
 
 _NONE_TO_MAX = ("none", "low", "medium", "high", "xhigh", "max")
 _LOW_TO_MAX = ("low", "medium", "high", "xhigh", "max")
 _NONE_TO_XHIGH = ("none", "low", "medium", "high", "xhigh")
-_NONE_TO_HIGH = ("none", "low", "medium", "high")
 _MINIMAL_TO_HIGH = ("minimal", "low", "medium", "high")
+_MINIMAL_TO_XHIGH = ("minimal", "low", "medium", "high", "xhigh")
 _LOW_TO_XHIGH = ("low", "medium", "high", "xhigh")
 _PRO = ("medium", "high", "xhigh")
 _LOW_TO_HIGH = ("low", "medium", "high")
+_LOW_HIGH_MAX = ("low", "high", "max")
 
 _GEMINI4 = ("gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen")
 _GPT62 = ("gpt-6.2-sol", "gpt-6.2-astra")
@@ -102,10 +110,14 @@ _GPT60_61 = (
     "gpt-6.1-terra",
 )
 _GPT6 = (*_GPT60_61, *_GPT62, *_GPT63)
+_GPT6_FIELDS = (
+    "gpt-6-astra-healthcare",
+    "gpt-6.1-sol-healthcare",
+    "gpt-6.1-terra-healthcare",
+    "gpt-6-luna-healthcare",
+)
+_CYBER = ("gpt-5.6-cyber", "gpt-6-cyber", "gpt-6.2-cyber")
 _GPT56 = ("gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.6")
-_CODEX = ("gpt-5.2-codex", "gpt-5.3-codex")
-_OLD_CHAT = ("gpt-5-chat-latest", "gpt-5.1-chat-latest", "gpt-5.2-chat-latest")
-_CHAT = (*_OLD_CHAT, "gpt-5.3-chat-latest")
 _NO_SAMPLERS_CLAUDE = (
     "claude-opus-4-6",
     "claude-sonnet-4-6",
@@ -113,12 +125,14 @@ _NO_SAMPLERS_CLAUDE = (
     "claude-opus-4-8",
     "claude-opus-5",
     "claude-fable-5",
+    "claude-mythos-5",
     "claude-sonnet-5",
     "claude-opus-5-5",
     "claude-sonnet-5-5",
     "claude-haiku-5-5",
 )
 _GLM_DIRECT = (
+    "glm-5.4",
     "glm-5.3-flash",
     "glm-5.3-flashx",
     "glm-5v-turbo",
@@ -134,12 +148,13 @@ _GLM_ROUTED = (
 
 STRUCTURE: tuple[AddRule | DropRule | Rematch, ...] = (
     # OpenAI
-    DropRule("gpt-5.3", _OA + "pricing: no gpt-5.3 row, no model page"),
-    Rematch(
-        "gpt-5",
-        _OA + "models: gpt-5.3 and gpt-5.3-chat are no OpenAI ids",
-        prefixes=("gpt-5-",),
-        exact=("gpt-5",),
+    AddRule(
+        "speech-output",
+        "gpt-6.1-sol",
+        _OA + "models/gpt-4o-mini-tts: text input, audio output; "
+        "ai.google.dev/gemini-api/docs/speech-generation: the same for Gemini TTS",
+        contains=("-tts",),
+        exclude=("gpt-4o",),
     ),
     AddRule(
         "gpt-6.1-terra",
@@ -169,6 +184,33 @@ STRUCTURE: tuple[AddRule | DropRule | Rematch, ...] = (
         like="gpt-6-astra",
         prefixes=("gpt-6.3-astra",),
     ),
+    *(
+        AddRule(
+            family,
+            family.removesuffix("-healthcare"),
+            _OA + "pricing: Healthcare and Legal model configurations, no Flex row",
+            like=family.removesuffix("-healthcare"),
+            prefixes=(family, family.replace("-healthcare", "-law")),
+        )
+        for family in _GPT6_FIELDS
+    ),
+    AddRule(
+        "gpt-5.6-cyber",
+        "gpt-5.6",
+        _OA + "models/gpt-5.6-cyber: text and image input, no Flex price",
+        like="gpt-5.5-pro",
+        prefixes=("gpt-5.6-cyber",),
+    ),
+    *(
+        AddRule(
+            family,
+            "gpt-6-astra",
+            _OA + f"models/{family}: structured outputs, no Flex price",
+            like="gpt-5.5-pro",
+            prefixes=(family,),
+        )
+        for family in ("gpt-6-cyber", "gpt-6.2-cyber")
+    ),
     AddRule(
         "gpt-5.2-pro",
         "gpt-5.2",
@@ -176,68 +218,13 @@ STRUCTURE: tuple[AddRule | DropRule | Rematch, ...] = (
         like="gpt-5.2",
         prefixes=("gpt-5.2-pro",),
     ),
+    # Anthropic
     AddRule(
-        "gpt-5-mini",
-        "gpt-5",
-        _OA + "guides/prompt-caching: extended retention lists gpt-5, not -mini",
-        like="gpt-5",
-        prefixes=("gpt-5-mini",),
-    ),
-    AddRule(
-        "gpt-5-nano",
-        "gpt-5",
-        _OA + "guides/prompt-caching: extended retention lists gpt-5, not -nano",
-        like="gpt-5",
-        prefixes=("gpt-5-nano",),
-    ),
-    AddRule(
-        "o4-mini-deep-research",
-        "o4-mini",
-        _OA + "models/o4-mini-deep-research: Structured outputs / Not supported",
-        like="o4-mini",
-        prefixes=("o4-mini-deep-research",),
-    ),
-    AddRule(
-        "o3-deep-research",
-        "o3",
-        _OA + "models/o3-deep-research: Structured outputs / Not supported",
-        like="o3",
-        prefixes=("o3-deep-research",),
-    ),
-    AddRule(
-        "gpt-4.1-mini",
-        "gpt-4.1",
-        _OA + "guides/prompt-caching: extended retention lists gpt-4.1 only",
-        like="gpt-4.1",
-        prefixes=("gpt-4.1-mini",),
-    ),
-    AddRule(
-        "gpt-4.1-nano",
-        "gpt-4.1",
-        _OA + "guides/prompt-caching: extended retention lists gpt-4.1 only",
-        like="gpt-4.1",
-        prefixes=("gpt-4.1-nano",),
-    ),
-    AddRule(
-        "gpt-4.5",
-        "claude-opus-5-5",
-        _OA + "models/gpt-4.5-preview: 128,000 context / 16,384 max output",
-        like="gpt-4o",
-        prefixes=("gpt-4.5",),
-    ),
-    AddRule(
-        "gpt-4-turbo",
-        "claude-opus-5-5",
-        _OA + "models/gpt-4-turbo: Image input; Structured outputs / Not supported",
-        like="gpt-4o",
-        prefixes=("gpt-4-turbo",),
-    ),
-    AddRule(
-        "gpt-4",
-        "claude-opus-5-5",
-        _OA + "models/gpt-4: 8,192 context / 8,192 max output",
-        like="gpt-4o",
-        prefixes=("gpt-4",),
+        "claude-mythos-5",
+        "claude-fable-5",
+        _AN + "models/overview: Mythos 5, 5.1 and 5.2 share Fable's capabilities",
+        like="claude-fable-5",
+        prefixes=("claude-mythos-5",),
     ),
     # Google
     DropRule("gemma-3-27b-it", _GG + "gemma: the API serves only two Gemma 4 ids"),
@@ -248,31 +235,71 @@ STRUCTURE: tuple[AddRule | DropRule | Rematch, ...] = (
         like="gemini-3.7-flash",
         prefixes=("gemini-3.8-flash", "gemini-3-8-flash"),
     ),
+    *(
+        AddRule(
+            family,
+            "gemini-3.8-flash",
+            _GG + f"models/{family}: Thinking, Structured outputs, Audio input",
+            like="gemini-3.8-flash",
+            prefixes=(family,),
+        )
+        for family in _GEMINI4
+    ),
     AddRule(
-        "gemini-4-argon",
+        "gemini-helium",
         "gemini-3.8-flash",
-        _GG + "models/gemini-4-argon: Thinking, Structured outputs, Image input",
+        _GG + "models/gemini-helium: Thinking, Structured outputs, Audio input",
         like="gemini-3.8-flash",
-        prefixes=("gemini-4-argon",),
+        prefixes=("gemini-helium", "gemini-4-helium"),
+    ),
+    AddRule(
+        "gemini-latest",
+        "gemini-3.8-flash",
+        _GG + "models: a -latest alias moves with every release",
+        like="gemini-3.8-flash",
+        exact=("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest"),
+    ),
+    AddRule(
+        "gemini-robotics-er-2",
+        "gemini-3.8-flash",
+        _GG + "models/gemini-robotics-er-2-preview: Thinking / Supported",
+        like="gemini-3.8-flash",
+        prefixes=("gemini-robotics-er-2",),
     ),
     *(
         AddRule(
             family,
-            "gemini-4-argon",
-            _GG + f"models/{family}: Thinking, Structured outputs, Audio input",
-            like="gemini-4-argon",
-            prefixes=(family,),
+            "gemini-3.8-flash",
+            _GG + f"models/{family}: audio input, text output, no thinking",
+            exact=(family,),
         )
-        for family in _GEMINI4
+        for family in ("gemini-3.5-transcribe", "gemini-transcribe-1")
+    ),
+    AddRule(
+        "gemini-image-output",
+        "gemini-3.8-flash",
+        _GG + "models/gemini-nano-banana-3: Structured outputs / Not supported",
+        like="gemini-3.1-flash-image",
+        prefixes=("gemini-nano-banana", "nano-banana", "gemini-3.1-flash-lite-image"),
+    ),
+    AddRule(
+        "gemini-2.5-flash-image",
+        "gemini-3.8-flash",
+        _GG + "models/gemini-2.5-flash-image: Thinking / Not supported",
+        like="gemini-3.1-flash-image",
+        prefixes=("gemini-2.5-flash-image",),
+    ),
+    AddRule(
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        _GG + "models/gemini-3.5-flash-lite: Thinking, Structured outputs",
+        like="gemini-3.6-flash",
+        prefixes=("gemini-3.5-flash-lite", "gemini-3-5-flash-lite"),
     ),
     Rematch(
         "gemini-3.1-pro-preview",
         _GG + "models/gemini-3.1-pro-preview: Input token limit 1,048,576",
         prefixes=("gemini-3.1-pro", "gemini-3-1-pro"),
-    ),
-    DropRule(
-        "gemini-3.1-flash-lite-preview",
-        _GG + "models/gemini-3.1-flash-lite-preview: Thinking / Supported",
     ),
     # Z.ai GLM, called directly
     *(
@@ -287,6 +314,15 @@ STRUCTURE: tuple[AddRule | DropRule | Rematch, ...] = (
         _ZAI + "glm-5.3-flash.md (glm-5.3-flash:batch is not documented)",
         prefixes=("glm-5.3-flash-",),
         exact=("glm-5.3-flash",),
+    ),
+    *(
+        AddRule(
+            family,
+            "deepseek/deepseek-r1",
+            _ZAI_LLM + family + ".md",
+            exact=(family,),
+        )
+        for family in ("glm-5.4", "glm-5.3")
     ),
     # OpenRouter
     *(
@@ -355,51 +391,35 @@ STRUCTURE: tuple[AddRule | DropRule | Rematch, ...] = (
 """Rules added, dropped or re-matched, in the order they apply."""
 
 FACTS: tuple[Fact, ...] = (
-    # OpenAI limits
+    # OpenAI cyber models
     Fact(
-        _CHAT, "max_context_tokens", 128000, _OA + "models/gpt-5.3-chat-latest: 128,000"
-    ),
-    Fact(
-        ("gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano"),
+        ("gpt-5.6-cyber",),
         "max_context_tokens",
-        1047576,
-        _OA + "models/gpt-4.1: 1,047,576 context window",
+        400000,
+        _OA + "models/gpt-5.6-cyber: 400,000 context window",
     ),
-    # OpenAI chat-latest models are not reasoning models
-    Fact(_OLD_CHAT, "is_reasoning_model", False, _OA + "models/gpt-5.1-chat-latest"),
-    Fact(
-        _OLD_CHAT, "supports_reasoning_effort", False, _OA + "models/gpt-5-chat-latest"
+    *(
+        Fact(
+            ("gpt-6.2-cyber",),
+            field,
+            False,
+            _OA + "models/gpt-6.2-cyber: Input modalities: text",
+        )
+        for field in ("supports_vision", "supports_image_detail")
     ),
+    # OpenAI chat-latest states no sampling
     Fact(
-        ("gpt-5.3-chat-latest",),
+        ("chat-latest",),
         "supports_temperature",
         False,
-        _OA + "models/gpt-5.3-chat-latest: no sampling stated (undocumented: omit)",
+        _OA + "models/chat-latest: no sampling stated (undocumented: omit)",
     ),
     Fact(
-        ("gpt-5.3-chat-latest",),
+        ("chat-latest",),
         "supports_top_p",
         False,
-        _OA + "models/gpt-5.3-chat-latest: no sampling stated (undocumented: omit)",
+        _OA + "models/chat-latest: no sampling stated (undocumented: omit)",
     ),
-    # OpenAI codex models
-    Fact(_CODEX, "supports_vision", True, _OA + "models/gpt-5.3-codex: Text, Image"),
-    Fact(
-        _CODEX,
-        "supports_image_detail",
-        True,
-        _OA + "guides/images-vision: detail defaults to auto (original undocumented)",
-    ),
-    Fact(_CODEX, "is_reasoning_model", True, _OA + "models/gpt-5.3-codex"),
-    Fact(_CODEX, "supports_reasoning_effort", True, _OA + "models/gpt-5.3-codex"),
-    Fact(
-        _CODEX,
-        "reasoning_efforts",
-        _LOW_TO_XHIGH,
-        _OA + "models/gpt-5.3-codex: low, medium, high, and xhigh",
-    ),
-    Fact(_CODEX, "supports_temperature", False, _OA + "guides/latest-model"),
-    Fact(_CODEX, "supports_top_p", False, _OA + "guides/latest-model"),
     # OpenAI structured outputs
     Fact(
         ("gpt-5.2-pro", "gpt-5.4-pro"),
@@ -413,32 +433,16 @@ FACTS: tuple[Fact, ...] = (
         False,
         _OA + "models/gpt-5.2-pro: Structured outputs / Not supported",
     ),
-    Fact(
-        ("o1", "o1-pro", "o3"),
-        "supports_structured_output",
-        True,
-        _OA + "models/o1, o1-pro, o3: Structured outputs / Supported",
-    ),
-    Fact(
-        ("o4-mini-deep-research",),
-        "supports_structured_output",
-        False,
-        _OA + "models/o4-mini-deep-research: Structured outputs / Not supported",
-    ),
     # OpenAI verbosity on the GPT-5 and GPT-6 reasoning models
     Fact(
         (
             *_GPT6,
+            *_GPT6_FIELDS,
             *_GPT56,
             "gpt-5.5",
             "gpt-5.4",
             "gpt-5.4-mini",
-            "gpt-5.4-nano",
             "gpt-5.2",
-            "gpt-5.1",
-            "gpt-5",
-            "gpt-5-mini",
-            "gpt-5-nano",
         ),
         "supports_text_verbosity",
         True,
@@ -446,14 +450,14 @@ FACTS: tuple[Fact, ...] = (
     ),
     # OpenAI image detail
     Fact(
-        ("gpt-5.4-mini", "gpt-5.4-nano"),
+        ("gpt-5.4-mini",),
         "supports_original_image_detail",
         True,
-        _OA + "guides/images-vision: gpt-5.4-mini, -nano: original, 10,000 patches",
+        _OA + "guides/images-vision: gpt-5.4-mini: original, 10,000 patches",
     ),
     # OpenAI reasoning efforts
     Fact(
-        ("gpt-6-astra", "gpt-6.1-sol"),
+        ("gpt-6-astra", "gpt-6.1-sol", *_GPT6_FIELDS[:2]),
         "reasoning_efforts",
         _LOW_TO_MAX,
         _OA + "guides/reasoning: no none on Astra; no none or minimal on 6.1 Sol",
@@ -471,34 +475,22 @@ FACTS: tuple[Fact, ...] = (
         _OA + "models/gpt-6.3-astra: low, medium, high, xhigh, or max",
     ),
     Fact(
-        ("gpt-6-luna", "gpt-6-sol", *_GPT56),
+        ("gpt-6-luna", "gpt-6-luna-healthcare", "gpt-6-sol", *_GPT56),
         "reasoning_efforts",
         _NONE_TO_MAX,
         _OA + "models/gpt-6-luna: none, low, medium (default), high, xhigh, max",
     ),
     Fact(
-        ("gpt-6.1-terra",),
+        ("gpt-6.1-terra", "gpt-6.1-terra-healthcare"),
         "reasoning_efforts",
         _NONE_TO_MAX,
         _OA + "models/gpt-6.1-terra: none, low, medium (default), high, xhigh, max",
     ),
     Fact(
-        ("gpt-5.5", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano", "gpt-5.2"),
+        ("gpt-5.5", "gpt-5.4", "gpt-5.4-mini", "gpt-5.2"),
         "reasoning_efforts",
         _NONE_TO_XHIGH,
         _OA + "models/gpt-5.5: none, low, medium (default), high and xhigh",
-    ),
-    Fact(
-        ("gpt-5", "gpt-5-mini", "gpt-5-nano"),
-        "reasoning_efforts",
-        _MINIMAL_TO_HIGH,
-        _OA + "models/gpt-5: minimal, low, medium, and high",
-    ),
-    Fact(
-        ("gpt-5.1",),
-        "reasoning_efforts",
-        _NONE_TO_HIGH,
-        _OA + "models/gpt-5.1: none (default), low, medium, and high",
     ),
     Fact(
         ("gpt-5.5-pro", "gpt-5.4-pro", "gpt-5.2-pro"),
@@ -517,15 +509,8 @@ FACTS: tuple[Fact, ...] = (
             "gpt-5.5-pro",
             "gpt-5.4",
             "gpt-5.4-mini",
-            "gpt-5.4-nano",
             "gpt-5.4-pro",
             "gpt-5.2",
-            "gpt-5.1",
-            "gpt-5",
-            "gpt-5-mini",
-            "gpt-5-nano",
-            "o3",
-            "o4-mini",
         ),
         "supports_flex_tier",
         True,
@@ -533,7 +518,7 @@ FACTS: tuple[Fact, ...] = (
     ),
     # OpenAI prompt caching
     Fact(
-        (*_GPT6, *_GPT56),
+        (*_GPT6, *_GPT6_FIELDS[2:], *_GPT56, *_CYBER),
         "prompt_cache_parameter",
         "prompt_cache_options",
         _OA + "guides/prompt-caching: GPT-5.6 and later use prompt_cache_options.ttl",
@@ -544,33 +529,11 @@ FACTS: tuple[Fact, ...] = (
             "gpt-5.5-pro",
             "gpt-5.4",
             "gpt-5.2",
-            "gpt-5.1",
-            "gpt-5.1-chat-latest",
-            "gpt-5",
-            "gpt-4.1",
         ),
         "prompt_cache_parameter",
         "prompt_cache_retention",
         _OA + "guides/prompt-caching: extended retention is supported by ...",
     ),
-    # OpenAI GPT-4 family
-    Fact(
-        ("gpt-4-turbo", "gpt-4"),
-        "supports_structured_output",
-        False,
-        _OA + "models/gpt-4-turbo, gpt-4: Structured outputs / Not supported",
-    ),
-    Fact(
-        ("gpt-4-turbo", "gpt-4"),
-        "supports_json_mode",
-        False,
-        _OA + "models/gpt-4-turbo: JSON mode not stated (undocumented: off)",
-    ),
-    Fact(("gpt-4-turbo",), "max_output_tokens", 4096, _OA + "models/gpt-4-turbo"),
-    Fact(("gpt-4",), "supports_vision", False, _OA + "models/gpt-4: no image input"),
-    Fact(("gpt-4",), "supports_image_detail", False, _OA + "models/gpt-4"),
-    Fact(("gpt-4",), "max_context_tokens", 8192, _OA + "models/gpt-4: 8,192 context"),
-    Fact(("gpt-4",), "max_output_tokens", 8192, _OA + "models/gpt-4: 8,192 output"),
     # Anthropic
     Fact(
         _NO_SAMPLERS_CLAUDE,
@@ -578,31 +541,7 @@ FACTS: tuple[Fact, ...] = (
         False,
         _AN + "build-with-claude/thinking: temperature with thinking returns 400",
     ),
-    Fact(
-        (
-            "claude-3-7-sonnet",
-            "claude-3-5-sonnet",
-            "claude-sonnet-4",
-            "claude-opus-4",
-            "claude-opus-4-1",
-        ),
-        "supports_structured_output",
-        False,
-        _AN + "build-with-claude/structured-outputs: not in the supported models",
-    ),
     # Google
-    Fact(
-        ("gemini-2.5-flash",),
-        "is_reasoning_model",
-        True,
-        _GG + "models/gemini-2.5-flash: Thinking / Supported",
-    ),
-    Fact(
-        ("gemini-2.5-flash",),
-        "supports_reasoning_effort",
-        True,
-        _GG + "models/gemini-2.5-flash: Thinking / Supported",
-    ),
     Fact(
         ("gemini-2.5-flash-lite",),
         "is_reasoning_model",
@@ -610,10 +549,10 @@ FACTS: tuple[Fact, ...] = (
         _GG + "models/gemini-2.5-flash-lite: Thinking / Supported",
     ),
     Fact(
-        ("gemini-2.5-pro",),
-        "max_context_tokens",
-        1048576,
-        _GG + "models/gemini-2.5-pro: Input token limit 1,048,576",
+        ("gemini-2.5-flash-lite",),
+        "supports_reasoning_effort",
+        True,
+        _GG + "thinking: thinkingBudget 512 to 24576, off by default",
     ),
     Fact(
         ("gemini-3.1-pro",),
@@ -622,16 +561,14 @@ FACTS: tuple[Fact, ...] = (
         _GG + "models/gemini-3.1-pro-preview: Input token limit 1,048,576",
     ),
     Fact(
-        ("gemini-3.1-pro", "gemini-3.7-flash", "gemini-3.8-flash"),
+        (
+            "gemini-3.1-pro",
+            "gemini-3.7-flash",
+            "gemini-3.8-flash",
+        ),
         "reasoning_efforts",
         _LOW_TO_HIGH,
         _GG + "gemini-3: minimal not supported on 3.1 Pro; 3.8 Flash: low-high",
-    ),
-    Fact(
-        ("gemini-4-argon",),
-        "reasoning_efforts",
-        _LOW_TO_HIGH,
-        _GG + "models/gemini-4-argon: Thinking / Supported (low, medium, high)",
     ),
     Fact(
         ("gemini-4-carbon",),
@@ -646,10 +583,86 @@ FACTS: tuple[Fact, ...] = (
         _GG + "models/gemini-4-neon: Thinking / Supported (low, medium, high, xhigh)",
     ),
     Fact(
-        ("gemini-3.8-flash", "gemini-3.7-flash", "gemini-4-argon"),
+        (
+            "gemini-3.8-flash",
+            "gemini-3.7-flash",
+            "gemini-3.6-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-helium",
+            "gemini-flash-latest",
+        ),
         "max_context_tokens",
         1048576,
         _GG + "models/gemini-3.8-flash: Input token limit 1,048,576",
+    ),
+    Fact(
+        ("gemini-helium",),
+        "reasoning_efforts",
+        _MINIMAL_TO_XHIGH,
+        _GG + "thinking: gemini-helium: minimal, low, medium, high, xhigh",
+    ),
+    Fact(
+        ("gemini-flash-latest",),
+        "reasoning_efforts",
+        _LOW_TO_HIGH,
+        _GG + "thinking: the levels every model behind a -latest alias takes",
+    ),
+    Fact(
+        (
+            "gemini-3.6-flash",
+            "gemini-3.5-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-3-flash",
+            "gemini-robotics-er-2",
+        ),
+        "reasoning_efforts",
+        _MINIMAL_TO_HIGH,
+        _GG + "thinking: minimal, low, medium, high on these models",
+    ),
+    Fact(
+        ("gemini-robotics-er-2",),
+        "max_context_tokens",
+        131072,
+        _GG + "models/gemini-robotics-er-2-preview: Input token limit 131,072",
+    ),
+    *(
+        Fact(
+            ("gemini-3.5-transcribe", "gemini-transcribe-1"),
+            field,
+            False,
+            _GG + "models/gemini-transcribe-1: no sampling stated (undocumented: omit)",
+        )
+        for field in ("supports_temperature", "supports_top_p")
+    ),
+    Fact(
+        ("gemini-3.5-transcribe",),
+        "max_context_tokens",
+        98304,
+        "Gemini API model list: inputTokenLimit 98,304",
+    ),
+    Fact(
+        ("gemini-3.5-transcribe",),
+        "max_output_tokens",
+        32768,
+        "Gemini API model list: outputTokenLimit 32,768",
+    ),
+    Fact(
+        ("gemini-transcribe-1",),
+        "max_context_tokens",
+        1048576,
+        "Gemini API model list: inputTokenLimit 1,048,576",
+    ),
+    Fact(
+        ("gemini-transcribe-1",),
+        "max_output_tokens",
+        262144,
+        "Gemini API model list: outputTokenLimit 262,144",
+    ),
+    Fact(
+        ("gemini-2.5-flash-image",),
+        "max_context_tokens",
+        32768,
+        _GG + "models/gemini-2.5-flash-image: Input token limit 32,768",
     ),
     Fact(
         _GEMINI4,
@@ -658,17 +671,17 @@ FACTS: tuple[Fact, ...] = (
         _GG + "models/gemini-4-carbon: Context window 1,048,576 (unified)",
     ),
     Fact(
+        ("gemini-4-carbon",),
+        "max_output_tokens",
+        32768,
+        _GG + "long-decode: above 32,768 a non-streaming REST call returns 400",
+    ),
+    Fact(
         ("gemini-3.1-flash-lite",),
         "reasoning_efforts",
         _MINIMAL_TO_HIGH,
         "docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/"
         "3-1-flash-lite: thinking levels minimal, low, medium, or high",
-    ),
-    Fact(
-        ("gemini-3-preview",),
-        "max_context_tokens",
-        1000000,
-        _GG + "models: no gemini-3-preview id (undocumented: 1,000,000)",
     ),
     Fact(
         ("gemini-3.5-flash",),
@@ -695,6 +708,21 @@ FACTS: tuple[Fact, ...] = (
             ("is_reasoning_model", True),
         )
     ),
+    *(
+        Fact(
+            ("gemini-nano-banana-3", "gemini-2.5-flash-image"),
+            field,
+            False,
+            _GG + "models/gemini-nano-banana-3: Structured outputs / Not supported",
+        )
+        for field in ("supports_structured_output", "supports_json_mode")
+    ),
+    Fact(
+        ("gemini-nano-banana-3",),
+        "is_reasoning_model",
+        True,
+        _GG + "models/gemini-nano-banana-3: Thinking / Supported",
+    ),
     Fact(
         ("gemini-3.1-flash-image",),
         "max_context_tokens",
@@ -720,25 +748,41 @@ FACTS: tuple[Fact, ...] = (
         ("minimal", "high"),
         _GG + "gemma_on_gemini_api: thinking level high (on) or minimal (off)",
     ),
+    Fact(
+        ("gemma-4-31b-it", "gemma-4-26b-a4b-it"),
+        "max_output_tokens",
+        32768,
+        "Gemini API model list: outputTokenLimit 32,768",
+    ),
     # Z.ai GLM, called directly and through OpenRouter
+    *(
+        Fact(("glm-5.3",), field, True, _ZAI_LLM + "glm-5.3.md: text input")
+        for field in ("supports_json_mode", "is_reasoning_model")
+    ),
     *(
         Fact((*_GLM_DIRECT, *_GLM_ROUTED), field, True, _ZAI + "glm-5.3-flash.md")
         for field in ("supports_vision", "supports_json_mode", "is_reasoning_model")
     ),
     Fact(
-        ("glm-5.3-flash", "glm-5.3-flashx", "z-ai/glm-5.3-flash"),
+        ("glm-5.4", "glm-5.3", "glm-5.3-flash", "glm-5.3-flashx", "z-ai/glm-5.3-flash"),
         "supports_reasoning_effort",
         True,
         _ZAI + "glm-5.3-flash.md: reasoning_effort: max recommended",
     ),
     Fact(
-        ("glm-5.3-flash", "glm-5.3-flashx", "z-ai/glm-5.3-flash"),
+        ("glm-5.4", "glm-5.3", "glm-5.3-flash", "glm-5.3-flashx", "z-ai/glm-5.3-flash"),
+        "reasoning_efforts",
+        _LOW_HIGH_MAX,
+        "docs.z.ai/api-reference/llm/chat-completion: only low, high and max",
+    ),
+    Fact(
+        ("glm-5.4", "glm-5.3", "glm-5.3-flash", "glm-5.3-flashx", "z-ai/glm-5.3-flash"),
         "max_context_tokens",
         1048576,
         _ZAI + "glm-5.3-flash.md: Context Length 1M",
     ),
     Fact(
-        ("glm-5.3-flash", "glm-5.3-flashx", "z-ai/glm-5.3-flash"),
+        ("glm-5.4", "glm-5.3", "glm-5.3-flash", "glm-5.3-flashx", "z-ai/glm-5.3-flash"),
         "max_output_tokens",
         131072,
         _ZAI + "glm-5.3-flash.md: Maximum Output Tokens 128K",
@@ -873,3 +917,85 @@ FACTS: tuple[Fact, ...] = (
     ),
 )
 """The settled values, each with its source."""
+
+_GEMINI_NO_SAMPLERS_ROUTED = (
+    "google/gemini-3.5-flash",
+    "google/gemini-3.5-flash-lite",
+    "google/gemini-3.6-flash",
+    "google/gemini-3.7-flash",
+    "google/gemini-3.8-flash",
+    "google/gemini-4-argon",
+    "google/gemini-4-carbon",
+    "google/gemini-4-neon",
+    "google/gemini-4-hydrogen",
+    "google/gemini-helium",
+)
+_KIMI_K3 = ("moonshotai/kimi-k3", "moonshotai/kimi-k3.1-pro")
+
+ROUTED_FACTS: tuple[Fact, ...] = (
+    *(
+        Fact(
+            _GEMINI_NO_SAMPLERS_ROUTED,
+            field,
+            False,
+            _GG + "whats-new-gemini-3.6: in-range values are ignored, others fail",
+        )
+        for field in ("supports_temperature", "supports_top_p")
+    ),
+    *(
+        Fact(
+            ("google/gemini-3.1-flash-image", "google/gemini-nano-banana-2.1"),
+            field,
+            False,
+            _GG + "models/gemini-3.1-flash-image: Structured outputs / Not supported",
+        )
+        for field in ("supports_structured_output", "supports_json_mode")
+    ),
+    *(
+        Fact(
+            ("openai/gpt-5.4-pro", "openai/gpt-5.2-pro"),
+            field,
+            False,
+            _OA + "models/gpt-5.4-pro: Structured outputs / Not supported",
+        )
+        for field in ("supports_structured_output", "supports_json_mode")
+    ),
+    Fact(
+        ("openai/gpt-5.3-codex",),
+        "reasoning_efforts",
+        _LOW_TO_XHIGH,
+        _OA + "models/gpt-5.3-codex: low, medium, high, and xhigh",
+    ),
+    Fact(
+        ("mistralai/mistral-large-4-0",),
+        "reasoning_efforts",
+        _LOW_TO_HIGH,
+        "docs.mistral.ai/capabilities/reasoning: low, medium, high; not none",
+    ),
+    Fact(
+        _KIMI_K3,
+        "reasoning_efforts",
+        _LOW_HIGH_MAX,
+        "platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart: always thinks",
+    ),
+    *(
+        Fact(
+            _KIMI_K3,
+            field,
+            False,
+            "platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart: fixed, omit",
+        )
+        for field in ("supports_temperature", "supports_top_p")
+    ),
+    *(
+        Fact(
+            ("minimax/minimax-m3.1-flash",),
+            field,
+            False,
+            "platform.minimax.io/docs/api-reference/text-openai-api: fixed values",
+        )
+        for field in ("supports_temperature", "supports_top_p")
+    ),
+)
+"""Values of OpenRouter ids that the vendor's documentation states otherwise
+than OpenRouter's catalog; they hold for the variants and aliases of an id too."""

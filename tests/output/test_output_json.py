@@ -100,7 +100,7 @@ def _render_shape(
                 for index, record in enumerate(records)
             ]
             await store.plan_units(
-                lease, KIND_CHUNK, planned, model="gpt-4o", provider="openai"
+                lease, KIND_CHUNK, planned, model="gpt-5.2", provider="openai"
             )
             sha: str | None = None
             if schema_text is not None:
@@ -114,7 +114,7 @@ def _render_shape(
                     doc_id,
                     {
                         "schema_name": "FlatEntries",
-                        "model_name": "gpt-4o",
+                        "model_name": "gpt-5.2",
                         "chunking_method": "auto",
                         "chunking_text_version": 2,
                         "document_total_chunks": 4,
@@ -129,7 +129,7 @@ def _render_shape(
                         kind=KIND_CHUNK,
                         idx=index,
                         status="done",
-                        model="gpt-4o",
+                        model="gpt-5.2",
                         provider="openai",
                         content=_text(record["response"]["output_text"]),
                         usage=record["response"]["usage"],
@@ -339,7 +339,7 @@ def test_batch_tracking_is_rendered_from_the_submissions(tmp_path: Path) -> None
                 lease,
                 KIND_CHUNK,
                 [PlannedUnit(0), PlannedUnit(1)],
-                model="gpt-4o",
+                model="gpt-5.2",
                 provider="openai",
             )
             await store.write(
@@ -347,18 +347,18 @@ def test_batch_tracking_is_rendered_from_the_submissions(tmp_path: Path) -> None
             )
             submission = await store.open_submission(
                 provider="openai",
-                model="gpt-4o",
+                model="gpt-5.2",
                 units=[store.units(doc_id)[0].key, store.units(doc_id)[1].key],
             )
             await store.record_batch(submission.submission_id, "batch-1")
             await store.mark_finalized(submission.submission_id)
             await store.write_unit(
                 lease,
-                UnitResult(KIND_CHUNK, 0, "done", "gpt-4o", "openai", content="{}"),
+                UnitResult(KIND_CHUNK, 0, "done", "gpt-5.2", "openai", content="{}"),
             )
             await store.write_unit(
                 lease,
-                UnitResult(KIND_CHUNK, 1, "failed", "gpt-4o", "openai", error="x"),
+                UnitResult(KIND_CHUNK, 1, "failed", "gpt-5.2", "openai", error="x"),
             )
             return await _render(store, "ledger", tmp_path, lease)
 

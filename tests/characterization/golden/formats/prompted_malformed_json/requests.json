@@ -26,7 +26,7 @@
           "role": "human"
         }
       ],
-      "model": "o3-deep-research",
+      "model": "gpt-5.2-pro",
       "provider": "openai",
       "role": "extract",
       "structured": null,
@@ -58,7 +58,7 @@
           "role": "human"
         }
       ],
-      "model": "o3-deep-research",
+      "model": "gpt-5.2-pro",
       "provider": "openai",
       "role": "extract",
       "structured": null,
@@ -90,7 +90,7 @@
           "role": "human"
         }
       ],
-      "model": "o3-deep-research",
+      "model": "gpt-5.2-pro",
       "provider": "openai",
       "role": "extract",
       "structured": null,
@@ -122,7 +122,7 @@
           "role": "human"
         }
       ],
-      "model": "o3-deep-research",
+      "model": "gpt-5.2-pro",
       "provider": "openai",
       "role": "extract",
       "structured": null,
@@ -145,7 +145,7 @@
         "http_client": "<_DefaultHttpxClient>",
         "max_completion_tokens": 4096,
         "max_retries": 0,
-        "model": "o3-deep-research",
+        "model": "gpt-5.2-pro",
         "presence_penalty": null,
         "reasoning": {
           "effort": "xhigh"

@@ -6,7 +6,7 @@
     "failed_chunks": [
       2
     ],
-    "model_name": "o3-deep-research",
+    "model_name": "gpt-5.2-pro",
     "partial": true,
     "schema_name": "FlatEntries",
     "schema_sha256": "ff1e47033cdedea26aadcdcbea0624e08673a5dc4b54ab95bd1e824529da6dfd",
@@ -39,7 +39,7 @@
           ]
         },
         "response_data": {
-          "model": "o3-deep-research",
+          "model": "gpt-5.2-pro",
           "provider": "openai",
           "usage": {
             "cached_tokens": 0,
@@ -81,7 +81,7 @@
           ]
         },
         "response_data": {
-          "model": "o3-deep-research",
+          "model": "gpt-5.2-pro",
           "provider": "openai",
           "usage": {
             "cached_tokens": 0,
@@ -123,7 +123,7 @@
           ]
         },
         "response_data": {
-          "model": "o3-deep-research",
+          "model": "gpt-5.2-pro",
           "provider": "openai",
           "usage": {
             "cached_tokens": 0,

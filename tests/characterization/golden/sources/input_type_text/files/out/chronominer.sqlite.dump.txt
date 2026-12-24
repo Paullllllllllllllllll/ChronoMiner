@@ -22,7 +22,7 @@
     "chunking_method": "auto",
     "chunking_text_version": 2,
     "document_total_chunks": 1,
-    "model_name": "gpt-4o",
+    "model_name": "gpt-5.2",
     "schema_name": "FlatEntries"
   },
   "run_id": "<run-1>",
@@ -72,7 +72,7 @@
   "f_source_page": "source_page record-0",
   "idx": 0,
   "kind": "chunk",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "run_id": "<run-1>",
   "schema_name": "FlatEntries",
@@ -123,7 +123,7 @@
   "idx": 0,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": {
     "additional_kwargs": {},
@@ -145,7 +145,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "gpt-4o",
+      "model_name": "gpt-5.2",
       "status": "completed"
     },
     "tool_calls": [],
@@ -280,7 +280,7 @@
     },
     "model.model": {
       "source": "settings",
-      "value": "gpt-4o"
+      "value": "gpt-5.2"
     },
     "model.openrouter_provider": {
       "source": "default",
@@ -406,7 +406,7 @@
   "idx": 0,
   "kind": "chunk",
   "label": "1-17",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "provenance": {
     "chunk_range": [
@@ -438,7 +438,7 @@
   "document": "ledger",
   "entry_index": 0,
   "item": "item record-0",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "notes": "notes record-0",
   "price": 1.5,
   "provider": "openai",
@@ -457,7 +457,7 @@
   "error": null,
   "error_type": null,
   "label": "1-17",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "output_text": {
     "contains_no_content_of_requested_type": false,

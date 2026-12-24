@@ -18,7 +18,7 @@
         {
           "batch_id": "<anthropic-batch-1>",
           "metadata": {
-            "model": "claude-sonnet-4-5",
+            "model": "claude-haiku-4-5",
             "request_count": 2,
             "submission_id": "<submission-1>"
           },
@@ -31,7 +31,7 @@
         {
           "batch_id": "<anthropic-batch-2>",
           "metadata": {
-            "model": "claude-sonnet-4-5",
+            "model": "claude-haiku-4-5",
             "request_count": 1,
             "submission_id": "<submission-2>"
           },
@@ -46,7 +46,7 @@
     "chunking_method": "auto",
     "chunking_text_version": 2,
     "document_total_chunks": 2,
-    "model_name": "claude-sonnet-4-5",
+    "model_name": "claude-haiku-4-5",
     "partial": true,
     "schema_name": "FlatEntries",
     "schema_sha256": "ff1e47033cdedea26aadcdcbea0624e08673a5dc4b54ab95bd1e824529da6dfd",

@@ -35,7 +35,7 @@ def _keys(monkeypatch: pytest.MonkeyPatch) -> None:
     [
         ("gpt-5.6-luna", "openai", ChatOpenAI),
         ("o3-mini", "openai", ChatOpenAI),
-        ("claude-sonnet-4-5", "anthropic", ChatAnthropic),
+        ("claude-haiku-4-5", "anthropic", ChatAnthropic),
         ("gemini-3-flash", "google", ChatGoogleGenerativeAI),
         ("anthropic/claude-sonnet-4.5", "openrouter", ChatOpenAI),
         ("my-finetune", "openai", ChatOpenAI),
@@ -51,7 +51,7 @@ def test_a_bare_model_name_selects_the_provider_and_its_client(
     assert type(model) is cls
 
 
-@pytest.mark.parametrize("name", ["models/gemini-2.5-flash", "gemma-4-31b-it"])
+@pytest.mark.parametrize("name", ["models/gemini-3.6-flash", "gemma-4-31b-it"])
 def test_google_ids_from_the_model_flag_reach_the_google_client(name: str) -> None:
     """Routing and capability resolution agree on the provider."""
     spec = parse(["--input", "x", "--schema", "s", "--model", name])

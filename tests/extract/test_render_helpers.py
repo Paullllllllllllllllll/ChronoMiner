@@ -25,7 +25,7 @@ def test_helpers_keep_the_whole_dpi_of_numeric_renders(
     document.save(pdf)
     document.close()
     settings, model_type, section = resolve_image_settings(
-        "google", "gemini-2.5-pro", ImageSpec(dpi=300, detail="high"), None
+        "google", "gemini-3.8-flash", ImageSpec(dpi=300, detail="high"), None
     )
     with PdfPages(pdf, settings, model_type, section=section) as pages:
         here = pages._build(0)

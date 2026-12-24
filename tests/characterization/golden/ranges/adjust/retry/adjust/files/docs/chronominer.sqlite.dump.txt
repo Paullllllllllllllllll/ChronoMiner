@@ -60,7 +60,7 @@
   "idx": 0,
   "kind": "range",
   "latency": "<duration>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": {
     "additional_kwargs": {},
@@ -75,7 +75,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "gpt-4o",
+      "model_name": "gpt-5.2",
       "status": "completed"
     },
     "tool_calls": [],
@@ -112,7 +112,7 @@
   "idx": 1,
   "kind": "range",
   "latency": "<duration>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": null,
   "raw_kind": null,
@@ -141,7 +141,7 @@
   "idx": 1,
   "kind": "range",
   "latency": "<duration>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": {
     "additional_kwargs": {},
@@ -156,7 +156,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "gpt-4o",
+      "model_name": "gpt-5.2",
       "status": "completed"
     },
     "tool_calls": [],
@@ -193,7 +193,7 @@
   "idx": 2,
   "kind": "range",
   "latency": "<duration>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": {
     "additional_kwargs": {},
@@ -208,7 +208,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "gpt-4o",
+      "model_name": "gpt-5.2",
       "status": "completed"
     },
     "tool_calls": [],
@@ -245,7 +245,7 @@
   "idx": 3,
   "kind": "range",
   "latency": "<duration>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": {
     "additional_kwargs": {},
@@ -260,7 +260,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "gpt-4o",
+      "model_name": "gpt-5.2",
       "status": "completed"
     },
     "tool_calls": [],
@@ -335,7 +335,7 @@
     },
     "model.model": {
       "source": "settings",
-      "value": "gpt-4o"
+      "value": "gpt-5.2"
     },
     "model.openrouter_provider": {
       "source": "default",
@@ -429,7 +429,7 @@
   "idx": 0,
   "kind": "range",
   "label": null,
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "on_target",
   "provenance": {
     "decision": {
@@ -498,7 +498,7 @@
   "idx": 1,
   "kind": "range",
   "label": null,
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "moved",
   "provenance": {
     "decision": {
@@ -567,7 +567,7 @@
   "idx": 2,
   "kind": "range",
   "label": null,
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "moved",
   "provenance": {
     "decision": {
@@ -636,7 +636,7 @@
   "idx": 3,
   "kind": "range",
   "label": null,
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "moved",
   "provenance": {
     "decision": {

@@ -108,7 +108,7 @@
       },
       "model.model": {
         "source": "settings",
-        "value": "gpt-4o"
+        "value": "gpt-5.2"
       },
       "model.provider": {
         "source": "settings",

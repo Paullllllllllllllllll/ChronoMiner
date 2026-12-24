@@ -25,7 +25,7 @@ kwargs or, renamed to the LangChain class's fields by
 - OpenRouter (Chat Completions): ``max_tokens``, samplers (a set penalty
   replaces the 0 sent for the models that take penalties) and the unified
   ``reasoning`` object in ``extra_body``, its effort clamped to a level the
-  model and OpenRouter take; ``extra_body`` also carries a set ``top_k``,
+  model takes; ``extra_body`` also carries a set ``top_k``,
   ``min_p`` and ``repetition_penalty`` and, with a pinned provider, the
   ``provider`` routing object, which allows that provider only.
 - Custom endpoints: ``max_tokens``, the temperature, top_p and penalties
@@ -408,8 +408,9 @@ def chat_model_fields(plan: RequestPlan) -> dict[str, Any]:
     ``prompt_cache_retention`` a ``model_kwargs`` entry; Anthropic's
     ``output_config.effort`` is ``effort``; Google's output limit is
     ``max_tokens`` and its ``thinking_config`` the flat ``thinking_level`` or
-    ``thinking_budget``. A tool that builds its chat model per call passes
-    :func:`request_params` as invoke kwargs instead.
+    ``thinking_budget``, except for the level ``xhigh``. A tool that builds
+    its chat model per call passes :func:`request_params` as invoke kwargs
+    instead.
 
     Raises:
         ValueError: The provider is unknown.
@@ -439,7 +440,9 @@ def chat_model_fields(plan: RequestPlan) -> dict[str, Any]:
             fields["max_tokens"] = params.pop("max_output_tokens")
         thinking = params.pop("thinking_config", None)
         if isinstance(thinking, Mapping):
-            fields.update(thinking)
+            # The client lowers a flat xhigh for models its profiles lack.
+            nested = thinking.get("thinking_level") == "xhigh"
+            fields.update({"thinking_config": thinking} if nested else thinking)
     fields.update(params)
     return fields
 

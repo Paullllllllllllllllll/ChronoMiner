@@ -443,12 +443,12 @@ def test_a_model_switch_resumes_with_a_warning_and_a_note(six: Scenario) -> None
 def test_a_model_switch_that_changes_the_detail_resumes(six: Scenario) -> None:
     six.run(pages="1-2", model="gpt-5.4")
 
-    run_plan = six.plan(model="gpt-4o")
-    six.run(model="gpt-4o")
+    run_plan = six.plan(model="gpt-5.2")
+    six.run(model="gpt-5.2")
 
     assert [item.state for item in run_plan.to_process] == ["partial"]
     assert run_plan.refused == ()
-    assert [row["model"] for row in six.units()] == ["gpt-5.4"] * 2 + ["gpt-4o"] * 4
+    assert [row["model"] for row in six.units()] == ["gpt-5.4"] * 2 + ["gpt-5.2"] * 4
     assert six.statuses() == ["done"] * 6
 
 

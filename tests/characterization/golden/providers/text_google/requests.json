@@ -26,7 +26,7 @@
           "role": "human"
         }
       ],
-      "model": "gemini-2.5-flash",
+      "model": "gemini-2.5-flash-lite",
       "provider": "google",
       "role": "extract",
       "structured": {
@@ -69,7 +69,7 @@
           "role": "human"
         }
       ],
-      "model": "gemini-2.5-flash",
+      "model": "gemini-2.5-flash-lite",
       "provider": "google",
       "role": "extract",
       "structured": {
@@ -112,7 +112,7 @@
           "role": "human"
         }
       ],
-      "model": "gemini-2.5-flash",
+      "model": "gemini-2.5-flash-lite",
       "provider": "google",
       "role": "extract",
       "structured": {
@@ -155,7 +155,7 @@
           "role": "human"
         }
       ],
-      "model": "gemini-2.5-flash",
+      "model": "gemini-2.5-flash-lite",
       "provider": "google",
       "role": "extract",
       "structured": {
@@ -188,7 +188,7 @@
         "google_api_key": "<env:GOOGLE_API_KEY>",
         "max_retries": 0,
         "max_tokens": 8192,
-        "model": "gemini-2.5-flash",
+        "model": "gemini-2.5-flash-lite",
         "temperature": 0.0,
         "thinking_budget": 1024,
         "timeout": 60.0,

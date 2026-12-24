@@ -61,7 +61,7 @@ async def store(tmp_path: Path) -> AsyncIterator[Store]:
 async def _adjust(store: Store, text: Path, caller: FakeCaller, **changes: Any) -> Any:
     options = AdjustOptions(**{**vars(OPTIONS), **changes})
     return await adjust_ranges(
-        store, text, caller=caller, model="gpt-4o", options=options
+        store, text, caller=caller, model="gpt-5.2", options=options
     )
 
 
@@ -94,14 +94,14 @@ def test_the_system_prompt_names_the_type_and_carries_the_context() -> None:
 @pytest.mark.parametrize(
     ("provider", "model", "caching", "control"),
     [
-        ("anthropic", "claude-sonnet-4-5", PromptCaching(), {"type": "ephemeral"}),
+        ("anthropic", "claude-haiku-4-5", PromptCaching(), {"type": "ephemeral"}),
         (
             "anthropic",
-            "claude-sonnet-4-5",
+            "claude-haiku-4-5",
             PromptCaching(anthropic_ttl="1h"),
             {"type": "ephemeral", "ttl": "1h"},
         ),
-        ("anthropic", "claude-sonnet-4-5", PromptCaching(enabled=False), None),
+        ("anthropic", "claude-haiku-4-5", PromptCaching(enabled=False), None),
         (
             "openrouter",
             "anthropic/claude-sonnet-4.5",
@@ -115,7 +115,7 @@ def test_the_system_prompt_names_the_type_and_carries_the_context() -> None:
             None,
         ),
         ("openrouter", "openai/gpt-5.4", PromptCaching(), None),
-        ("openai", "gpt-4o", PromptCaching(), None),
+        ("openai", "gpt-5.2", PromptCaching(), None),
     ],
 )
 async def test_the_system_prompt_is_cached_as_in_extraction(
@@ -209,7 +209,7 @@ async def test_ranges_are_decided_concurrently_with_the_same_result(
         store,
         ledger,
         caller=Slow(),
-        model="gpt-4o",
+        model="gpt-5.2",
         options=AdjustOptions(**{**vars(OPTIONS), "concurrency": 3}),
         events=events,
     )

@@ -35,7 +35,7 @@ MODELS: tuple[tuple[str, str], ...] = (
     ("anthropic", "claude-haiku-5-5"),
     ("anthropic", "claude-sonnet-4-0"),
     ("google", "gemini-3.1-pro"),
-    ("google", "gemini-2.5-flash"),
+    ("google", "gemini-3.6-flash"),
     ("openrouter", "anthropic/claude-sonnet-4.5"),
     ("custom", "org/fake-model"),
 )

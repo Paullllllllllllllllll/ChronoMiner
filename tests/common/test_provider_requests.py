@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from langchain_google_genai import ChatGoogleGenerativeAI
 
 from chronominer.common.capabilities import resolve_capabilities
 from chronominer.common.capability_table import TABLE
@@ -19,6 +20,7 @@ from chronominer.common.provider_requests import (
     RequestPlan,
     RequestTooLargeError,
     batch_body,
+    chat_model_fields,
     check_request_size,
     message_content,
     request_params,
@@ -59,7 +61,7 @@ def _plan(
     return RequestPlan.resolve(provider, model, caps, RULES, effort=effort, **values)
 
 
-@pytest.mark.parametrize("model", ["claude-haiku-5-5", "claude-sonnet-4-5"])
+@pytest.mark.parametrize("model", ["claude-haiku-5-5", "claude-haiku-4-5"])
 def test_effort_none_sends_neither_thinking_nor_effort(model: str) -> None:
     params = request_params(_plan("anthropic", model, "none"))
 
@@ -68,7 +70,7 @@ def test_effort_none_sends_neither_thinking_nor_effort(model: str) -> None:
 
 
 def test_a_claude_model_without_adaptive_thinking_gets_a_budget() -> None:
-    params = request_params(_plan("anthropic", "claude-sonnet-4-5", "low"))
+    params = request_params(_plan("anthropic", "claude-haiku-4-5", "low"))
 
     assert params["thinking"] == {"type": "enabled", "budget_tokens": 1024}
 
@@ -94,7 +96,7 @@ def test_a_gemini_image_carries_its_media_resolution_in_a_sync_call() -> None:
     assert block["type"] == "image"
 
 
-@pytest.mark.parametrize("model", ["gemini-3-flash-preview", "gemini-4-argon"])
+@pytest.mark.parametrize("model", ["gemini-3-flash-preview", "gemini-helium"])
 def test_an_ultra_high_gemini_image_keeps_it_in_both_routes(model: str) -> None:
     original = Part(data="aGVsbG8=", mime="image/jpeg", detail="ultra_high")
     plan = _plan("google", model)
@@ -112,7 +114,7 @@ def test_an_ultra_high_gemini_image_keeps_it_in_both_routes(model: str) -> None:
 
 
 def test_a_gemini_2_model_gets_a_budget_and_no_media_resolution() -> None:
-    plan = _plan("google", "gemini-2.5-flash", "low")
+    plan = _plan("google", "gemini-2.5-flash-lite", "low")
 
     assert "thinking_budget" in request_params(plan)["thinking_config"]
     (block,) = message_content(plan, [IMAGE])
@@ -131,7 +133,7 @@ def test_an_openrouter_model_with_a_documented_limit_is_clamped_to_it() -> None:
     )
 
     assert unset["max_tokens"] == 65536
-    assert unset["extra_body"] == {"reasoning": {"effort": "xhigh"}}
+    assert unset["extra_body"] == {"reasoning": {"effort": "max"}}
     assert raised["max_tokens"] == 65536
 
 
@@ -174,7 +176,7 @@ _PENALTIES = {"presence_penalty": 1.5, "frequency_penalty": -0.5}
         ("openrouter", "qwen/qwen3.5-flash-02-23", "high", _PENALTIES, _ROUTED),
         ("custom", "qwen-vl", None, _PENALTIES, _ROUTED),
         ("google", "gemini-3.1-flash-lite", "low", {**_PENALTIES, "top_k": 20}, {}),
-        ("anthropic", "claude-sonnet-4-5", "none", {"top_k": 20}, {}),
+        ("anthropic", "claude-haiku-4-5", "none", {"top_k": 20}, {}),
         ("openai", "gpt-4o", None, {}, {}),
     ],
 )
@@ -213,7 +215,7 @@ def test_batch_bodies_carry_the_set_samplers_their_provider_takes() -> None:
 
     config = body("google", "gemini-3.1-flash-lite", "low")["config"]
     assert _sent_samplers(config) == ({**_PENALTIES, "top_k": 20}, {})
-    assert _sent_samplers(body("anthropic", "claude-sonnet-4-5", "none")) == (
+    assert _sent_samplers(body("anthropic", "claude-haiku-4-5", "none")) == (
         {"top_k": 20},
         {},
     )
@@ -283,3 +285,14 @@ def test_a_context_image_over_the_anthropic_image_limit_is_not_sent() -> None:
         check_request_size(plan, "Answer.", parts)
     with pytest.raises(RequestTooLargeError):
         batch_body(plan, "Answer.", parts, SCHEMA)
+
+
+@pytest.mark.parametrize("model", ["gemini-helium", "gemini-4-helium", "gemini-4-neon"])
+def test_the_google_client_sends_xhigh_as_documented(model: str) -> None:
+    """langchain-google-genai lowers a flat xhigh the model's profile lacks."""
+    fields = chat_model_fields(_plan("google", model, "xhigh"))
+    chat = ChatGoogleGenerativeAI(model=model, google_api_key="secret", **fields)
+    sent = chat._build_thinking_config()
+
+    assert sent is not None
+    assert str(getattr(sent.thinking_level, "value", "")).lower() == "xhigh"

@@ -6,7 +6,7 @@
     "failed_chunks": [
       2
     ],
-    "model_name": "gpt-4o",
+    "model_name": "gpt-5.2",
     "partial": true,
     "schema_name": "FlatEntries",
     "schema_sha256": "ff1e47033cdedea26aadcdcbea0624e08673a5dc4b54ab95bd1e824529da6dfd",
@@ -39,7 +39,7 @@
           ]
         },
         "response_data": {
-          "model": "gpt-4o",
+          "model": "gpt-5.2",
           "provider": "openai",
           "usage": {
             "cached_tokens": 0,

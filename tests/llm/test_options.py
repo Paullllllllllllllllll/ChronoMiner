@@ -35,9 +35,9 @@ def _limit(spec: ModelSpec) -> int | None:
     [
         pytest.param(model_spec(), 128000, id="openai-family"),
         pytest.param(model_spec("my-finetune"), None, id="openai-unknown"),
-        pytest.param(model_spec("claude-sonnet-4-5", "anthropic"), 64000, id="claude"),
+        pytest.param(model_spec("claude-haiku-4-5", "anthropic"), 64000, id="claude"),
         pytest.param(model_spec("my-model", "anthropic"), 4096, id="claude-unknown"),
-        pytest.param(model_spec("gemini-2.5-flash", "google"), 65536, id="gemini"),
+        pytest.param(model_spec("gemini-3.6-flash", "google"), 65536, id="gemini"),
         pytest.param(model_spec("my-model", "google"), None, id="google-unknown"),
         pytest.param(
             model_spec("anthropic/claude-sonnet-4.5", "openrouter"),
@@ -58,7 +58,7 @@ def test_an_unset_limit_takes_the_family_limit(
     [
         pytest.param(model_spec(max_output_tokens=200000), 200000, id="openai"),
         pytest.param(
-            model_spec("claude-sonnet-4-5", "anthropic", max_output_tokens=200000),
+            model_spec("claude-haiku-4-5", "anthropic", max_output_tokens=200000),
             64000,
             id="anthropic-clamped",
         ),
@@ -88,7 +88,7 @@ def test_a_set_limit_is_clamped_only_on_anthropic_and_google(
 
 @pytest.mark.parametrize(
     ("model", "sent"),
-    [("gpt-4o", False), ("gpt-4.1", False), ("o1", True), ("gpt-5.6-luna", True)],
+    [("gpt-unlisted", False), ("gpt-5.6-luna", True)],
 )
 def test_the_service_tier_reaches_reasoning_models_only(model: str, sent: bool) -> None:
     kwargs = _kwargs(model_spec(model, service_tier="priority"))
@@ -131,7 +131,7 @@ def test_the_thinking_budget_leaves_room_for_the_answer(
     limit: int, thinking: dict[str, Any] | None
 ) -> None:
     kwargs = _kwargs(
-        model_spec("claude-sonnet-4-5", "anthropic", max_output_tokens=limit)
+        model_spec("claude-haiku-4-5", "anthropic", max_output_tokens=limit)
     )
 
     assert kwargs.get("thinking") == thinking
@@ -142,7 +142,6 @@ def test_the_thinking_budget_leaves_room_for_the_answer(
     [
         ("claude-opus-5-5", [None, "low", "low", "medium", "high", "xhigh", "max"]),
         ("claude-sonnet-4-6", [None, "low", "low", "medium", "high", "high", "max"]),
-        ("claude-opus-4-5", [None, "low", "low", "medium", "high", "high", "high"]),
     ],
 )
 def test_effort_maps_every_level_to_one_the_family_takes(
@@ -156,7 +155,7 @@ def test_effort_maps_every_level_to_one_the_family_takes(
     assert sent == levels
 
 
-@pytest.mark.parametrize("model", ["claude-sonnet-4-5", "claude-3-7-sonnet"])
+@pytest.mark.parametrize("model", ["claude-haiku-4-5", "claude-unlisted"])
 def test_families_without_effort_send_none(model: str) -> None:
     for effort in REASONING_EFFORTS:
         spec = model_spec(model, "anthropic", reasoning_effort=effort)
@@ -169,7 +168,7 @@ def test_families_without_effort_send_none(model: str) -> None:
         ("gemini-3.5-flash", "max", "high"),
         ("gemini-3.5-flash", "none", None),
         ("gemini-3.5-flash", "xhigh", "high"),
-        ("gemini-2.5-pro", "high", None),
+        ("gemini-2.5-flash-lite", "high", None),
         ("gemini-2.0-flash", "high", None),
     ],
 )
@@ -184,13 +183,12 @@ def test_thinking_level_is_sent_to_gemini_3_and_later(
 @pytest.mark.parametrize(
     ("model", "effort", "limit", "budget"),
     [
-        ("gemini-2.5-flash", "low", 8192, 1024),
-        ("gemini-2.5-flash", "medium", None, 16384),
-        ("gemini-2.5-flash", "high", None, 24576),
-        ("gemini-2.5-pro", "high", None, 32768),
-        ("gemini-2.5-flash", "high", 1500, 1024),
-        ("gemini-2.5-flash", "high", 1024, None),
-        ("gemini-2.5-flash", "none", None, None),
+        ("gemini-2.5-flash-lite", "low", 8192, 1024),
+        ("gemini-2.5-flash-lite", "medium", None, 16384),
+        ("gemini-2.5-flash-lite", "high", None, 24576),
+        ("gemini-2.5-flash-lite", "high", 1500, 1024),
+        ("gemini-2.5-flash-lite", "high", 1024, None),
+        ("gemini-2.5-flash-lite", "none", None, None),
         ("gemini-3.5-flash", "high", None, None),
     ],
 )
@@ -233,7 +231,7 @@ def test_routed_penalties_are_sent_where_supported() -> None:
     assert kwargs["frequency_penalty"] == 0.0
     assert kwargs["presence_penalty"] == 0.0
     assert kwargs["disabled_params"] is None
-    assert kwargs["extra_body"] == {"reasoning": {"effort": "xhigh"}}
+    assert kwargs["extra_body"] == {"reasoning": {"effort": "high"}}
 
 
 def test_routed_models_without_reasoning_get_no_extra_body() -> None:
@@ -287,12 +285,12 @@ def test_an_unknown_provider_is_an_error() -> None:
     ("spec", "expected"),
     [
         (model_spec(), "schema"),
-        (model_spec("o3-deep-research"), "json"),
-        (model_spec("claude-sonnet-4-5", "anthropic"), "schema"),
+        (model_spec("gpt-5.2-pro"), "json"),
+        (model_spec("claude-haiku-4-5", "anthropic"), "schema"),
         (model_spec("my-finetune"), "json"),
         (custom_spec(), "schema"),
         (model_spec(response_format="json"), "json"),
-        (model_spec("gemini-2.5-flash", "google", response_format="text"), "text"),
+        (model_spec("gemini-3.6-flash", "google", response_format="text"), "text"),
     ],
 )
 def test_response_format_for(spec: ModelSpec, expected: str) -> None:
@@ -311,7 +309,7 @@ def test_a_custom_endpoint_keeps_a_requested_schema() -> None:
 def test_schema_without_structured_output_falls_back_to_json(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    spec = model_spec("o3-deep-research", response_format="schema")
+    spec = model_spec("gpt-5.2-pro", response_format="schema")
     caps = model_capabilities(spec, settings())
 
     with caplog.at_level(logging.WARNING):

@@ -20,7 +20,7 @@
         "low_max_side_px": 512,
         "max_image_bytes": 50000000,
         "max_pixels_per_page": 24000000,
-        "model_name": "gpt-4o",
+        "model_name": "gpt-5.2",
         "native_fallback_dpi": 300,
         "payload_format": "jpeg",
         "provider": "openai",
@@ -29,15 +29,15 @@
         "resolved_detail": "high",
         "target_dpi": 72
       },
-      "image_settings_fingerprint": "df7d14be1407e4db6ddd83331927d858077de47d4063269874dd27f0a074b01b",
-      "model_name": "gpt-4o",
+      "image_settings_fingerprint": "b3095d246701ce79d9149470c204afa99e225bd03cdbe097c0136c7c51b618bf",
+      "model_name": "gpt-5.2",
       "model_type": "openai",
       "pillow_version": "<version>",
       "pymupdf_version": "<version>",
       "source_file": "book.pdf",
       "source_sha256": "<sha256>"
     },
-    "model_name": "gpt-4o",
+    "model_name": "gpt-5.2",
     "schema_name": "FlatEntries",
     "schema_sha256": "ff1e47033cdedea26aadcdcbea0624e08673a5dc4b54ab95bd1e824529da6dfd",
     "schema_version": "1.0",
@@ -85,7 +85,7 @@
           ]
         },
         "response_data": {
-          "model": "gpt-4o",
+          "model": "gpt-5.2",
           "provider": "openai",
           "usage": {
             "cached_tokens": 0,
@@ -143,7 +143,7 @@
           ]
         },
         "response_data": {
-          "model": "gpt-4o",
+          "model": "gpt-5.2",
           "provider": "openai",
           "usage": {
             "cached_tokens": 0,

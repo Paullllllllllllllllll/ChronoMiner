@@ -98,7 +98,7 @@ class Model:
 def _model_spec() -> ModelSpec:
     return ModelSpec(
         provider="openai",
-        model="gpt-4o",
+        model="gpt-5.2",
         endpoint=None,
         reasoning_effort="high",
         verbosity="medium",
@@ -142,7 +142,7 @@ async def test_adjust_matches_the_golden_run(
             store,
             ledger,
             caller=caller,
-            model="gpt-4o",
+            model="gpt-5.2",
             options=AdjustOptions(boundary_type="FlatEntries", context=None),
         )
     finally:

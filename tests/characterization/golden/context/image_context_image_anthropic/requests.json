@@ -43,7 +43,7 @@
           "role": "human"
         }
       ],
-      "model": "claude-sonnet-4-5",
+      "model": "claude-haiku-4-5",
       "provider": "anthropic",
       "role": "extract",
       "structured": {
@@ -69,7 +69,7 @@
         "api_key": "<env:ANTHROPIC_API_KEY>",
         "max_retries": 0,
         "max_tokens": 4096,
-        "model": "claude-sonnet-4-5",
+        "model": "claude-haiku-4-5",
         "thinking": {
           "budget_tokens": 3840,
           "type": "enabled"

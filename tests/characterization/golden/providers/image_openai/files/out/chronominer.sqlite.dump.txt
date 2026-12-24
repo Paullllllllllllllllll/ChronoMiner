@@ -39,7 +39,7 @@
         "low_max_side_px": 512,
         "max_image_bytes": 50000000,
         "max_pixels_per_page": 24000000,
-        "model_name": "gpt-5-mini",
+        "model_name": "gpt-5.4-mini",
         "native_fallback_dpi": 300,
         "payload_format": "jpeg",
         "provider": "openai",
@@ -48,15 +48,15 @@
         "resolved_detail": "low",
         "target_dpi": 72
       },
-      "image_settings_fingerprint": "51d27b3494c08496d615ab21050aae8c15ff6e976ef6c1af4536463d0ecc36ce",
-      "model_name": "gpt-5-mini",
+      "image_settings_fingerprint": "880f5b669daaaa70cbfb26de8c27d9eb1259ec78f8376133c2612ebd91a69cc0",
+      "model_name": "gpt-5.4-mini",
       "model_type": "openai",
       "pillow_version": "<version>",
       "pymupdf_version": "<version>",
       "source_file": "page.png",
       "source_sha256": "<sha256>"
     },
-    "model_name": "gpt-5-mini",
+    "model_name": "gpt-5.4-mini",
     "schema_name": "FlatEntries"
   },
   "run_id": "<run-1>",
@@ -83,7 +83,7 @@
     "low_max_side_px": 512,
     "max_image_bytes": 50000000,
     "max_pixels_per_page": 24000000,
-    "model_name": "gpt-5-mini",
+    "model_name": "gpt-5.4-mini",
     "model_type": "openai",
     "native_fallback_dpi": 300,
     "payload_format": "jpeg",
@@ -131,7 +131,7 @@
   "f_source_page": "source_page page-0",
   "idx": 0,
   "kind": "chunk",
-  "model": "gpt-5-mini",
+  "model": "gpt-5.4-mini",
   "provider": "openai",
   "run_id": "<run-1>",
   "schema_name": "FlatEntries",
@@ -182,7 +182,7 @@
   "idx": 0,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "gpt-5-mini",
+  "model": "gpt-5.4-mini",
   "provider": "openai",
   "raw": {
     "additional_kwargs": {},
@@ -204,7 +204,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "gpt-5-mini",
+      "model_name": "gpt-5.4-mini",
       "status": "completed"
     },
     "tool_calls": [],
@@ -339,7 +339,7 @@
     },
     "model.model": {
       "source": "flag",
-      "value": "gpt-5-mini"
+      "value": "gpt-5.4-mini"
     },
     "model.openrouter_provider": {
       "source": "default",
@@ -465,7 +465,7 @@
   "idx": 0,
   "kind": "chunk",
   "label": "page.png",
-  "model": "gpt-5-mini",
+  "model": "gpt-5.4-mini",
   "outcome": "ok",
   "provenance": {
     "chunk_range": null,
@@ -515,7 +515,7 @@
   "document": "page",
   "entry_index": 0,
   "item": "item page-0",
-  "model": "gpt-5-mini",
+  "model": "gpt-5.4-mini",
   "notes": "notes page-0",
   "price": 1.5,
   "provider": "openai",
@@ -534,7 +534,7 @@
   "error": null,
   "error_type": null,
   "label": "page.png",
-  "model": "gpt-5-mini",
+  "model": "gpt-5.4-mini",
   "outcome": "ok",
   "output_text": {
     "contains_no_content_of_requested_type": false,

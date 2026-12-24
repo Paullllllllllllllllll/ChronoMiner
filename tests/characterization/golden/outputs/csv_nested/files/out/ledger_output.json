@@ -3,7 +3,7 @@
     "chunking_method": "auto",
     "chunking_text_version": 2,
     "document_total_chunks": 1,
-    "model_name": "gpt-4o",
+    "model_name": "gpt-5.2",
     "schema_name": "NestedEntries",
     "schema_sha256": "f95bcc4e55f8a1dfb55e8859206557c8afa9e9ace28786643e544c2d8d7d390a",
     "schema_version": "1.0",
@@ -50,7 +50,7 @@
           ]
         },
         "response_data": {
-          "model": "gpt-4o",
+          "model": "gpt-5.2",
           "provider": "openai",
           "usage": {
             "cached_tokens": 0,

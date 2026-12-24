@@ -20,7 +20,7 @@
         "low_max_side_px": 512,
         "max_image_bytes": 50000000,
         "max_pixels_per_page": 24000000,
-        "model_name": "gpt-5-mini",
+        "model_name": "gpt-5.4-mini",
         "native_fallback_dpi": 300,
         "payload_format": "jpeg",
         "provider": "openai",
@@ -29,15 +29,15 @@
         "resolved_detail": "low",
         "target_dpi": 72
       },
-      "image_settings_fingerprint": "51d27b3494c08496d615ab21050aae8c15ff6e976ef6c1af4536463d0ecc36ce",
-      "model_name": "gpt-5-mini",
+      "image_settings_fingerprint": "880f5b669daaaa70cbfb26de8c27d9eb1259ec78f8376133c2612ebd91a69cc0",
+      "model_name": "gpt-5.4-mini",
       "model_type": "openai",
       "pillow_version": "<version>",
       "pymupdf_version": "<version>",
       "source_file": "page.png",
       "source_sha256": "<sha256>"
     },
-    "model_name": "gpt-5-mini",
+    "model_name": "gpt-5.4-mini",
     "schema_name": "FlatEntries",
     "schema_sha256": "ff1e47033cdedea26aadcdcbea0624e08673a5dc4b54ab95bd1e824529da6dfd",
     "schema_version": "1.0",
@@ -87,7 +87,7 @@
           ]
         },
         "response_data": {
-          "model": "gpt-5-mini",
+          "model": "gpt-5.4-mini",
           "provider": "openai",
           "usage": {
             "cached_tokens": 0,

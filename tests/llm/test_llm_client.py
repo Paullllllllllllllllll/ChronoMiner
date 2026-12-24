@@ -91,8 +91,8 @@ class TestFailures:
     ("spec", "cls"),
     [
         (model_spec(), ChatOpenAI),
-        (model_spec("gpt-4o"), ChatOpenAI),
-        (model_spec("claude-sonnet-4-5", "anthropic"), ChatAnthropic),
+        (model_spec("gpt-5.2"), ChatOpenAI),
+        (model_spec("claude-haiku-4-5", "anthropic"), ChatAnthropic),
         (model_spec("claude-fable-5", "anthropic"), ChatAnthropic),
         (model_spec("gemini-3-flash", "google"), ChatGoogleGenerativeAI),
         (model_spec("anthropic/claude-sonnet-4.5", "openrouter"), ChatOpenAI),

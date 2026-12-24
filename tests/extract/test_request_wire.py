@@ -31,7 +31,7 @@ from tests.llm.helpers import CUSTOM_ENDPOINT, custom_spec, model_spec, settings
 
 PROVIDER_SPECS = {
     "openai": model_spec(),
-    "anthropic": model_spec("claude-sonnet-4-5", "anthropic"),
+    "anthropic": model_spec("claude-haiku-4-5", "anthropic"),
     "google": model_spec("gemini-3-flash", "google"),
     "openrouter": model_spec("anthropic/claude-sonnet-4.5", "openrouter"),
     "custom": custom_spec(),
@@ -101,7 +101,7 @@ def test_an_anthropic_output_format_is_the_json_schema_request() -> None:
     nullable fields into ``anyOf``."""
     model = ChatAnthropic(
         api_key="unused",  # type: ignore[arg-type]
-        model_name="claude-sonnet-4-5",
+        model_name="claude-haiku-4-5",
         timeout=None,
         stop=None,
     )

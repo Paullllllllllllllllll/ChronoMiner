@@ -22,7 +22,7 @@
     "chunking_method": "auto",
     "chunking_text_version": 2,
     "document_total_chunks": 2,
-    "model_name": "gpt-4o",
+    "model_name": "gpt-5.2",
     "schema_name": "FlatEntries"
   },
   "run_id": "<run-1>",
@@ -176,7 +176,7 @@
     },
     "model.model": {
       "source": "flag",
-      "value": "gpt-4o"
+      "value": "gpt-5.2"
     },
     "model.openrouter_provider": {
       "source": "default",
@@ -323,8 +323,11 @@
       }
     ],
     "max_output_tokens": 4096,
-    "model": "gpt-4o",
-    "temperature": 0.0,
+    "model": "gpt-5.2",
+    "reasoning": {
+      "effort": "xhigh"
+    },
+    "service_tier": "default",
     "text": {
       "format": {
         "name": "ExtractionSchema",
@@ -425,9 +428,9 @@
         },
         "strict": true,
         "type": "json_schema"
-      }
-    },
-    "top_p": 1.0
+      },
+      "verbosity": "medium"
+    }
   },
   "submission_id": "<submission-1>"
 }
@@ -458,8 +461,11 @@
       }
     ],
     "max_output_tokens": 4096,
-    "model": "gpt-4o",
-    "temperature": 0.0,
+    "model": "gpt-5.2",
+    "reasoning": {
+      "effort": "xhigh"
+    },
+    "service_tier": "default",
     "text": {
       "format": {
         "name": "ExtractionSchema",
@@ -560,9 +566,9 @@
         },
         "strict": true,
         "type": "json_schema"
-      }
-    },
-    "top_p": 1.0
+      },
+      "verbosity": "medium"
+    }
   },
   "submission_id": "<submission-1>"
 }
@@ -579,7 +585,7 @@
   "finalized_at": null,
   "intent_at": "<datetime>",
   "last_checked_at": "<datetime>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "part": 1,
   "provider": "openai",
   "provider_status": "in_progress",
@@ -601,7 +607,7 @@
   "idx": 0,
   "kind": "chunk",
   "label": "1-17",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": null,
   "provenance": {
     "chunk_range": [
@@ -629,7 +635,7 @@
   "idx": 1,
   "kind": "chunk",
   "label": "18-35",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": null,
   "provenance": {
     "chunk_range": [
@@ -658,7 +664,7 @@
   "error": null,
   "error_type": null,
   "label": "1-17",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": null,
   "output_text": null,
   "provider": "openai",
@@ -676,7 +682,7 @@
   "error": null,
   "error_type": null,
   "label": "18-35",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": null,
   "output_text": null,
   "provider": "openai",

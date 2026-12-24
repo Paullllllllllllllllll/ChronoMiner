@@ -348,7 +348,7 @@ class TestTextDocuments:
 
     @pytest.mark.parametrize(
         "changed",
-        [{"model": "gpt-5-mini"}, {"chunk_tokens": 40}],
+        [{"model": "gpt-5.4-mini"}, {"chunk_tokens": 40}],
         ids=["model", "chunk_tokens"],
     )
     def test_an_auto_chunked_item_resumes_on_its_stored_ranges(

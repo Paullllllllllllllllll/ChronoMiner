@@ -14,7 +14,7 @@ reads through ``--settings``. Only ``run_tool`` and ``build_argv`` know how
 the tool is invoked.
 
 The settings file carries the per-run configuration: the run
-defaults (model ``gpt-4o``, 4,096 output tokens, temperature 0, 160 tokens
+defaults (model ``gpt-5.2``, 4,096 output tokens, temperature 0, 160 tokens
 per chunk, one request at a time, 72 DPI, JPEG quality 90, grayscale, the
 image detail of each provider), a 60-second request timeout, three attempts
 per call, no delay between requests and the logs folder inside the run's
@@ -72,9 +72,9 @@ DATABASE_NAME = "chronominer.sqlite"
 
 DEFAULT_SCHEMA = "FlatEntries"
 DEFAULT_MODELS: dict[str, str] = {
-    "openai": "gpt-4o",
-    "anthropic": "claude-sonnet-4-5",
-    "google": "gemini-2.5-flash",
+    "openai": "gpt-5.2",
+    "anthropic": "claude-haiku-4-5",
+    "google": "gemini-3.6-flash",
     "openrouter": "openai/gpt-4o",
     "custom": "org/fake-model",
 }

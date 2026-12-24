@@ -367,7 +367,7 @@ def test_aclose_closes_every_client_and_swallows_errors(
 
 PROVIDER_SPECS = {
     "openai": model_spec(),
-    "anthropic": model_spec("claude-sonnet-4-5", "anthropic"),
+    "anthropic": model_spec("claude-haiku-4-5", "anthropic"),
     "google": model_spec("gemini-3-flash", "google"),
     "openrouter": model_spec("anthropic/claude-sonnet-4.5", "openrouter"),
     "custom": custom_spec(),

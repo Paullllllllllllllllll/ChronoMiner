@@ -19,7 +19,6 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 
 from chronominer.batch.bodies import BodyPlan
 from chronominer.common.batch import BatchRequest
-from chronominer.llm.capabilities import ensure_image_support
 from chronominer.llm.client import build_chat_model
 from chronominer.llm.options import (
     constructor_kwargs,
@@ -53,13 +52,11 @@ def _paths(spec: ModelSpec, **values: Any) -> tuple[dict[str, Any], dict[str, An
     [
         ("gpt-6-luna", "flex", "flex", "auto"),
         ("gpt-5.4-mini", "flex", "flex", "auto"),
-        ("o3", "flex", "flex", "auto"),
         ("gpt-5.2-pro", "flex", None, None),
-        ("gpt-5.3-codex", "flex", None, None),
-        ("gpt-5.3-chat-latest", "flex", None, None),
-        ("gpt-4o", "flex", None, None),
+        ("gpt-6.3-astra", "flex", None, None),
+        ("chat-latest", "flex", None, None),
         # This tool sends a tier to reasoning models only, in both paths.
-        ("gpt-4o", "priority", None, None),
+        ("chat-latest", "priority", None, None),
     ],
 )
 def test_flex_goes_only_to_the_listed_models(
@@ -84,12 +81,8 @@ def test_flex_goes_only_to_the_listed_models(
         ("gpt-5.6-terra", "minimal", "low"),
         ("gpt-5.5", "max", "xhigh"),
         ("gpt-5.4-mini", "minimal", "low"),
-        ("gpt-5.1", "xhigh", "high"),
-        ("gpt-5", "none", "minimal"),
-        ("gpt-5", "max", "high"),
         ("gpt-5.5-pro", "low", "medium"),
         ("gpt-5.4-pro", "max", "xhigh"),
-        ("gpt-5.3-codex", "none", "low"),
     ],
 )
 def test_openai_effort_is_one_the_model_documents(
@@ -111,15 +104,6 @@ def test_an_effort_clamp_is_logged_once(caplog: pytest.LogCaptureFixture) -> Non
     hits = [r for r in caplog.records if "gpt-6-astra-2026-09-01" in r.getMessage()]
     assert len(hits) == 1
     assert "'none'" in hits[0].getMessage() and "'low'" in hits[0].getMessage()
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize("model", ["o1", "o1-mini"])
-def test_o1_models_get_no_reasoning_effort(model: str) -> None:
-    sync, body = _paths(model_spec(model, reasoning_effort="high"))
-
-    assert "reasoning" not in sync
-    assert "reasoning" not in body
 
 
 @pytest.mark.unit
@@ -153,33 +137,21 @@ def test_gemini_image_models_get_no_thinking_level(model: str) -> None:
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize(
-    "model", ["gpt-5-chat-latest", "gpt-5.2-chat-latest", "gpt-5.3-chat-latest"]
-)
-def test_chat_latest_models_are_not_reasoning_models(model: str) -> None:
+def test_chat_latest_is_no_reasoning_model() -> None:
     spec = model_spec(
-        model, reasoning_effort="high", verbosity="low", temperature=0.3, top_p=0.5
+        "chat-latest",
+        reasoning_effort="high",
+        verbosity="low",
+        temperature=0.3,
+        top_p=0.5,
     )
     sync, body = _paths(spec)
 
-    assert sync["max_tokens"] == 16384
+    assert sync["max_tokens"] == 128000
     for key in ("reasoning", "verbosity", "temperature", "top_p"):
         assert key not in sync
         assert key not in body
     assert "verbosity" not in body.get("text", {})
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize("model", ["gpt-5.2-codex", "gpt-5.3-codex"])
-def test_codex_models_take_images_and_their_effort_range(model: str) -> None:
-    spec = model_spec(model, reasoning_effort="max", verbosity="low")
-    sync, body = _paths(spec)
-
-    ensure_image_support(model, model_capabilities(spec, settings()))
-    assert sync["reasoning"] == {"effort": "xhigh"}
-    assert "verbosity" not in sync
-    assert "verbosity" not in body.get("text", {})
-    assert body["input"][1]["content"][-1]["detail"] == "high"
 
 
 @pytest.mark.unit
@@ -189,9 +161,7 @@ def test_codex_models_take_images_and_their_effort_range(model: str) -> None:
         ("gpt-6-luna", {"prompt_cache_options": {"ttl": "30m"}}),
         ("gpt-5.6-terra", {"prompt_cache_options": {"ttl": "30m"}}),
         ("gpt-5.5", {"model_kwargs": {"prompt_cache_retention": "24h"}}),
-        ("gpt-4.1", {"model_kwargs": {"prompt_cache_retention": "24h"}}),
         ("gpt-5.4-mini", {}),
-        ("gpt-4o", {}),
     ],
 )
 def test_prompt_cache_parameter_follows_the_model(
@@ -207,7 +177,7 @@ def test_prompt_cache_parameter_follows_the_model(
 @pytest.mark.unit
 @pytest.mark.parametrize(
     ("model", "verbosity_sent"),
-    [("gpt-6-luna", True), ("gpt-5.1", True), ("gpt-5.5-pro", False), ("o3", False)],
+    [("gpt-6-luna", True), ("gpt-5.5-pro", False)],
 )
 def test_verbosity_goes_to_the_documented_models(
     model: str, verbosity_sent: bool

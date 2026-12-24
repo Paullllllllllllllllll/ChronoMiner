@@ -39,13 +39,11 @@ __all__ = [
     "BATCH_SERVICE_TIERS",
     "EFFORT_ORDER",
     "GOOGLE_BUDGET_CAP",
-    "GOOGLE_BUDGET_CAPS",
     "GOOGLE_BUDGET_RATIOS",
     "GOOGLE_LEVELS",
     "LIMITED_PROVIDERS",
     "OPENROUTER_BUDGET_CAP",
     "OPENROUTER_DEFAULT_RATIO",
-    "OPENROUTER_EFFORTS",
     "OPENROUTER_RATIOS",
     "PROMPT_CACHE_TTL",
     "ROUTED_LIMIT",
@@ -104,7 +102,6 @@ level, and none sends no effort (and no thinking).
 """
 ANTHROPIC_EFFORT_LEVELS: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
-        "claude-opus-4.5": ("low", "medium", "high"),
         "claude-opus-4.6": ("low", "medium", "high", "max"),
         "claude-sonnet-4.6": ("low", "medium", "high", "max"),
         **dict.fromkeys(
@@ -113,6 +110,7 @@ ANTHROPIC_EFFORT_LEVELS: Mapping[str, tuple[str, ...]] = MappingProxyType(
                 "claude-opus-4.8",
                 "claude-opus-5",
                 "claude-fable-5",
+                "claude-mythos-5",
                 "claude-sonnet-5",
                 "claude-opus-5.5",
                 "claude-sonnet-5.5",
@@ -148,11 +146,14 @@ GOOGLE_LEVELS: Mapping[str, str] = MappingProxyType(
         "low": "low",
         "medium": "medium",
         "high": "high",
-        "xhigh": "high",
-        "max": "high",
+        "xhigh": "xhigh",
+        "max": "xhigh",
     }
 )
-"""Gemini's ``thinking_level`` for each reasoning effort (Gemini 3 and later)."""
+"""Gemini's ``thinking_level`` for each reasoning effort (Gemini 3 and later).
+
+``xhigh`` goes only to the models that document it; the others take ``high``.
+"""
 GOOGLE_BUDGET_RATIOS: Mapping[str, float] = MappingProxyType(
     {
         "minimal": 0.10,
@@ -164,11 +165,8 @@ GOOGLE_BUDGET_RATIOS: Mapping[str, float] = MappingProxyType(
     }
 )
 """Share of the output limit a Gemini 2 thinking budget takes, per effort."""
-GOOGLE_BUDGET_CAPS: Mapping[str, int] = MappingProxyType(
-    {"gemini-2.5-flash": 24576, "gemini-2.5-pro": 32768}
-)
-"""The largest thinking budget each Gemini 2 family accepts."""
 GOOGLE_BUDGET_CAP = 24576
+"""The largest thinking budget Gemini 2.5 Flash-Lite accepts."""
 
 OPENROUTER_RATIOS: Mapping[str, float] = MappingProxyType(
     {
@@ -184,8 +182,6 @@ OPENROUTER_RATIOS: Mapping[str, float] = MappingProxyType(
 """Share of the output limit an OpenRouter reasoning budget takes, per effort."""
 OPENROUTER_DEFAULT_RATIO = 0.50
 OPENROUTER_BUDGET_CAP = 32000
-OPENROUTER_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh")
-"""The ``reasoning.effort`` levels OpenRouter takes, lowest first."""
 
 
 @dataclass(frozen=True)
@@ -396,6 +392,8 @@ def google_thinking_level(effort: str, caps: Capabilities) -> str | None:
         and level is not None
         and not caps.family.startswith("gemini-2")
     ):
+        if level == "xhigh" and not caps.reasoning_efforts:
+            return "high"
         return clamp_effort(level, caps)
     return None
 
@@ -408,7 +406,7 @@ def google_thinking_budget(
     """Return the ``thinking_budget`` of a Gemini 2 model, or None to send none.
 
     The budget is the effort's share of the output limit *limit*, at least
-    :data:`THINKING_FLOOR`, at most the family's largest budget and below the
+    :data:`THINKING_FLOOR`, at most :data:`GOOGLE_BUDGET_CAP` and below the
     limit. Effort none, an unknown limit or a limit without room for the floor
     send none.
     """
@@ -420,8 +418,7 @@ def google_thinking_budget(
         or limit is None
     ):
         return None
-    cap = GOOGLE_BUDGET_CAPS.get(caps.family, GOOGLE_BUDGET_CAP)
-    budget = max(THINKING_FLOOR, min(int(limit * ratio), cap))
+    budget = max(THINKING_FLOOR, min(int(limit * ratio), GOOGLE_BUDGET_CAP))
     budget = min(budget, limit - 1)
     return budget if budget >= THINKING_FLOOR else None
 
@@ -436,32 +433,22 @@ def _openrouter_budget(limit: int, effort: str) -> int:
     return min(max(budget, THINKING_FLOOR), upper)
 
 
-def _openrouter_effort(effort: str, caps: Capabilities) -> str:
-    """Return *effort* clamped to the model's levels, then to OpenRouter's.
-
-    A level OpenRouter does not take (``max``) becomes its highest,
-    ``xhigh``.
-    """
-    effort = clamp_effort(effort.strip().lower(), caps)
-    if effort in OPENROUTER_EFFORTS or effort not in EFFORT_ORDER:
-        return effort
-    return OPENROUTER_EFFORTS[-1]
-
-
 def openrouter_reasoning(
     model_name: str, effort: str, caps: Capabilities, limit: int | None
 ) -> dict[str, Any] | None:
     """Return OpenRouter's unified ``reasoning`` object, or None.
 
-    The effort is clamped to a level the model documents and OpenRouter
-    takes. Anthropic and Gemini models get a token budget when the output
-    limit is known; DeepSeek models are switched on or off instead of an
-    effort.
+    A model with documented levels gets the effort clamped to one of them.
+    Without documented levels, Anthropic and Gemini models get a token budget
+    when the output limit is known, and DeepSeek models are switched on or
+    off.
     """
     if not caps.supports_reasoning_effort:
         return None
-    effort = _openrouter_effort(effort, caps) if effort else ""
+    effort = clamp_effort(effort.strip().lower(), caps) if effort else ""
     payload: dict[str, Any] = {"effort": effort} if effort else {}
+    if caps.reasoning_efforts:
+        return payload or None
     name = model_name.lower().strip()
     budgeted = any(part in name for part in ("anthropic/", "claude", "gemini"))
     if payload and budgeted and limit is not None:

@@ -17,7 +17,7 @@
         {
           "batch_id": "<google-batch-1>",
           "metadata": {
-            "model": "gemini-2.5-flash",
+            "model": "gemini-3.6-flash",
             "request_count": 2,
             "submission_id": "<submission-1>"
           },
@@ -35,7 +35,7 @@
     "failed_chunks": [
       2
     ],
-    "model_name": "gemini-2.5-flash",
+    "model_name": "gemini-3.6-flash",
     "partial": true,
     "schema_name": "FlatEntries",
     "schema_sha256": "ff1e47033cdedea26aadcdcbea0624e08673a5dc4b54ab95bd1e824529da6dfd",

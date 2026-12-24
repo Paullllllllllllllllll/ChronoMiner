@@ -22,7 +22,7 @@
     "chunking_method": "auto",
     "chunking_text_version": 2,
     "document_total_chunks": 4,
-    "model_name": "o3-deep-research",
+    "model_name": "gpt-5.2-pro",
     "schema_name": "FlatEntries"
   },
   "run_id": "<run-1>",
@@ -72,7 +72,7 @@
   "f_source_page": "source_page record-0",
   "idx": 0,
   "kind": "chunk",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "provider": "openai",
   "run_id": "<run-1>",
   "schema_name": "FlatEntries",
@@ -99,7 +99,7 @@
   "f_source_page": "source_page record-3",
   "idx": 1,
   "kind": "chunk",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "provider": "openai",
   "run_id": "<run-1>",
   "schema_name": "FlatEntries",
@@ -126,7 +126,7 @@
   "f_source_page": "source_page record-6",
   "idx": 2,
   "kind": "chunk",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "provider": "openai",
   "run_id": "<run-1>",
   "schema_name": "FlatEntries",
@@ -153,7 +153,7 @@
   "f_source_page": "source_page record-9",
   "idx": 3,
   "kind": "chunk",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "provider": "openai",
   "run_id": "<run-1>",
   "schema_name": "FlatEntries",
@@ -204,7 +204,7 @@
   "idx": 0,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "provider": "openai",
   "raw": {
     "additional_kwargs": {},
@@ -213,7 +213,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "o3-deep-research",
+      "model_name": "gpt-5.2-pro",
       "status": "completed"
     },
     "tool_calls": [],
@@ -250,7 +250,7 @@
   "idx": 1,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "provider": "openai",
   "raw": {
     "additional_kwargs": {},
@@ -259,7 +259,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "o3-deep-research",
+      "model_name": "gpt-5.2-pro",
       "status": "completed"
     },
     "tool_calls": [],
@@ -296,7 +296,7 @@
   "idx": 2,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "provider": "openai",
   "raw": {
     "additional_kwargs": {},
@@ -318,7 +318,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "o3-deep-research",
+      "model_name": "gpt-5.2-pro",
       "status": "completed"
     },
     "tool_calls": [],
@@ -355,7 +355,7 @@
   "idx": 3,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "provider": "openai",
   "raw": {
     "additional_kwargs": {},
@@ -377,7 +377,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "o3-deep-research",
+      "model_name": "gpt-5.2-pro",
       "status": "completed"
     },
     "tool_calls": [],
@@ -512,7 +512,7 @@
     },
     "model.model": {
       "source": "flag",
-      "value": "o3-deep-research"
+      "value": "gpt-5.2-pro"
     },
     "model.openrouter_provider": {
       "source": "default",
@@ -625,7 +625,7 @@
   "idx": 0,
   "kind": "chunk",
   "label": "1-17",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "outcome": "ok",
   "provenance": {
     "chunk_range": [
@@ -659,7 +659,7 @@
   "idx": 1,
   "kind": "chunk",
   "label": "18-35",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "outcome": "ok",
   "provenance": {
     "chunk_range": [
@@ -706,7 +706,7 @@
   "idx": 2,
   "kind": "chunk",
   "label": "36-53",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "outcome": "ok",
   "provenance": {
     "chunk_range": [
@@ -753,7 +753,7 @@
   "idx": 3,
   "kind": "chunk",
   "label": "54-71",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "outcome": "ok",
   "provenance": {
     "chunk_range": [
@@ -785,7 +785,7 @@
   "document": "ledger",
   "entry_index": 0,
   "item": "item record-0",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "notes": "notes record-0",
   "price": 1.5,
   "provider": "openai",
@@ -801,7 +801,7 @@
   "document": "ledger",
   "entry_index": 0,
   "item": "item record-3",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "notes": "notes record-3",
   "price": 4.5,
   "provider": "openai",
@@ -817,7 +817,7 @@
   "document": "ledger",
   "entry_index": 0,
   "item": "item record-6",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "notes": "notes record-6",
   "price": 7.5,
   "provider": "openai",
@@ -833,7 +833,7 @@
   "document": "ledger",
   "entry_index": 0,
   "item": "item record-9",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "notes": "notes record-9",
   "price": 10.5,
   "provider": "openai",
@@ -852,7 +852,7 @@
   "error": null,
   "error_type": null,
   "label": "1-17",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "outcome": "ok",
   "output_text": "```json\n{\"contains_no_content_of_requested_type\": false, \"entries\": [{\"record_id\": \"record_id record-0\", \"item\": \"item record-0\", \"quantity\": 1.5, \"price\": 1.5, \"date\": \"date record-0\", \"source_page\": \"source_page record-0\", \"notes\": \"notes record-0\"}]}\n```",
   "provider": "openai",
@@ -876,7 +876,7 @@
   "error": null,
   "error_type": null,
   "label": "18-35",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "outcome": "ok",
   "output_text": "Here are the extracted records:\n\n{\"contains_no_content_of_requested_type\": false, \"entries\": [{\"record_id\": \"record_id record-3\", \"item\": \"item record-3\", \"quantity\": 4.5, \"price\": 4.5, \"date\": \"date record-3\", \"source_page\": \"source_page record-3\", \"notes\": \"notes record-3\"}]}",
   "provider": "openai",
@@ -900,7 +900,7 @@
   "error": null,
   "error_type": null,
   "label": "36-53",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "outcome": "ok",
   "output_text": {
     "contains_no_content_of_requested_type": false,
@@ -937,7 +937,7 @@
   "error": null,
   "error_type": null,
   "label": "54-71",
-  "model": "o3-deep-research",
+  "model": "gpt-5.2-pro",
   "outcome": "ok",
   "output_text": {
     "contains_no_content_of_requested_type": false,

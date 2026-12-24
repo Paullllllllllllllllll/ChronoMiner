@@ -72,7 +72,7 @@ SERVER_ERROR = (
 )
 ANTHROPIC_OK = (
     b'{"id": "msg_1", "type": "message", "role": "assistant", "model":'
-    b' "claude-sonnet-4-5", "content": [{"type": "text",'
+    b' "claude-haiku-4-5", "content": [{"type": "text",'
     b' "text": "Gr\xc3\xbc\xc3\x9fe"}],'
     b' "stop_reason": "end_turn", "stop_sequence": null,'
     b' "usage": {"input_tokens": 1500, "output_tokens": 4}}'
@@ -265,7 +265,7 @@ def test_anthropic_sdk_clients_are_injected_copies_on_hooked_httpx_clients(
     network: MockNetwork, recorder: Recorder, sleeps: Sleeps
 ) -> None:
     """ChatAnthropic caches its SDK clients; the factory replaces both."""
-    spec = model_spec("claude-sonnet-4-5", "anthropic")
+    spec = model_spec("claude-haiku-4-5", "anthropic")
     model: Any = build_chat_model(spec, helpers.settings())
     assert "_client" in model.__dict__ and "_async_client" in model.__dict__
     network.answers = [(500, SERVER_ERROR), (200, ANTHROPIC_OK)]
@@ -310,7 +310,7 @@ def test_google_client_args_hook_both_clients_and_keep_async_on_httpx(
     ("spec", "body", "text"),
     [
         (model_spec(), OPENAI_OK, "Grüße aus  Zürich"),
-        (model_spec("claude-sonnet-4-5", "anthropic"), ANTHROPIC_OK, "Grüße"),
+        (model_spec("claude-haiku-4-5", "anthropic"), ANTHROPIC_OK, "Grüße"),
         (model_spec("gemini-3-flash", "google"), GOOGLE_OK, "Grüße"),
     ],
     ids=["openai", "anthropic", "google"],

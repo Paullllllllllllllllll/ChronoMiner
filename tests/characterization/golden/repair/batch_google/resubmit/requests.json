@@ -11,7 +11,7 @@
         "config": {
           "display_name": "batch-extraction-<submission-2>-p1"
         },
-        "model": "models/gemini-2.5-flash",
+        "model": "models/gemini-3.6-flash",
         "src": "<file-3>"
       }
     ],
@@ -147,11 +147,9 @@
               "type": "object"
             },
             "response_mime_type": "application/json",
-            "temperature": 0.0,
             "thinking_config": {
-              "thinking_budget": 2048
-            },
-            "top_p": 1.0
+              "thinking_level": "high"
+            }
           },
           "system_instruction": {
             "parts": [

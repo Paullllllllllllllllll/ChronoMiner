@@ -4,7 +4,7 @@ Each expected mapping is the ``models`` section of a characterization golden
 (``tests/characterization/golden/llm/<case>/requests.json``), copied here as
 a literal with the output limit of 128,000 tokens; most specs below set that
 limit, and unset limits are checked too; the OpenAI cases take the current
-default model and effort, while o3-deep-research and the Anthropic and Google
+default model and effort, while gpt-5.2-pro and the Anthropic and Google
 cases set the recorded effort high. :data:`CORRECTED` lists the limits
 the family table sets instead. Objects such as the hooked httpx clients
 appear by their type name, as in the goldens.
@@ -92,10 +92,10 @@ PDF_OPENAI_JSON_NO_STRUCTURED_OUTPUTS: dict[str, Any] = {
         for key, value in {
             **PDF_OPENAI_SCHEMA_MARKDOWN["kwargs"],
             "max_completion_tokens": 128000,
-            "model": "o3-deep-research",
+            "model": "gpt-5.2-pro",
             "reasoning": {"effort": "high"},
         }.items()
-        # No documented verbosity for o3-deep-research; the default tier
+        # No documented verbosity for gpt-5.2-pro; the default tier
         # goes to every OpenAI reasoning model.
         if key != "verbosity"
     },
@@ -108,7 +108,7 @@ PDF_ANTHROPIC_SCHEMA: dict[str, Any] = {
         "api_key": "<env:ANTHROPIC_API_KEY>",
         "max_retries": 0,
         "max_tokens": 65536,
-        "model": "claude-sonnet-4-5",
+        "model": "claude-haiku-4-5",
         "thinking": {"budget_tokens": 16384, "type": "enabled"},
         "timeout": 900.0,
     },
@@ -171,12 +171,10 @@ PDF_CUSTOM_SCHEMA: dict[str, Any] = {
     "provider": "custom",
 }
 
-# Output limits the family table sets, per golden case: claude-sonnet-4.5
-# takes its family limit of 64,000 output tokens, and o3-deep-research without
-# a set limit takes its family limit of 100,000.
+# Output limits the family table sets, per golden case: claude-haiku-4.5
+# takes its family limit of 64,000 output tokens.
 CORRECTED: dict[str, dict[str, Any]] = {
     "pdf_anthropic_schema": {"max_tokens": 64000},
-    "pdf_openai_json_no_structured_outputs": {"max_completion_tokens": 100000},
 }
 
 CASES: list[tuple[str, dict[str, Any], ModelSpec]] = [
@@ -199,13 +197,13 @@ CASES: list[tuple[str, dict[str, Any], ModelSpec]] = [
     (
         "pdf_openai_json_no_structured_outputs",
         PDF_OPENAI_JSON_NO_STRUCTURED_OUTPUTS,
-        model_spec("o3-deep-research", reasoning_effort="high"),
+        model_spec("gpt-5.2-pro", reasoning_effort="high"),
     ),
     (
         "pdf_anthropic_schema",
         PDF_ANTHROPIC_SCHEMA,
         model_spec(
-            "claude-sonnet-4-5",
+            "claude-haiku-4-5",
             "anthropic",
             reasoning_effort="high",
             max_output_tokens=HARNESS_LIMIT,
@@ -214,7 +212,7 @@ CASES: list[tuple[str, dict[str, Any], ModelSpec]] = [
     (
         "pdf_anthropic_schema",
         PDF_ANTHROPIC_SCHEMA,
-        model_spec("claude-sonnet-4-5", "anthropic", reasoning_effort="high"),
+        model_spec("claude-haiku-4-5", "anthropic", reasoning_effort="high"),
     ),
     (
         "images_google_schema",

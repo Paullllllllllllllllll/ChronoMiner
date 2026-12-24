@@ -19,7 +19,7 @@
         "low_max_side_px": 512,
         "max_image_bytes": 10000000,
         "max_pixels_per_page": 24000000,
-        "model_name": "claude-sonnet-4-5",
+        "model_name": "claude-haiku-4-5",
         "native_fallback_dpi": 300,
         "payload_format": "jpeg",
         "provider": "anthropic",
@@ -28,15 +28,15 @@
         "resolved_detail": "low",
         "target_dpi": 72
       },
-      "image_settings_fingerprint": "62c9095a4bd5c9f2ece053723524b6c4caf811401099cf04e8fcfa1f1240dc59",
-      "model_name": "claude-sonnet-4-5",
+      "image_settings_fingerprint": "c6aa7cd721e6152ae2248f50345abc176bc9119c0825c9425851ff09c9d7ebe1",
+      "model_name": "claude-haiku-4-5",
       "model_type": "anthropic",
       "pillow_version": "<version>",
       "pymupdf_version": "<version>",
       "source_file": "page.png",
       "source_sha256": "<sha256>"
     },
-    "model_name": "claude-sonnet-4-5",
+    "model_name": "claude-haiku-4-5",
     "schema_name": "FlatEntries",
     "schema_sha256": "ff1e47033cdedea26aadcdcbea0624e08673a5dc4b54ab95bd1e824529da6dfd",
     "schema_version": "1.0",
@@ -86,7 +86,7 @@
           ]
         },
         "response_data": {
-          "model": "claude-sonnet-4-5",
+          "model": "claude-haiku-4-5",
           "provider": "anthropic",
           "usage": {
             "cached_tokens": 0,

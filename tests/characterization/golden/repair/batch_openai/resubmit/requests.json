@@ -70,8 +70,11 @@
               }
             ],
             "max_output_tokens": 4096,
-            "model": "gpt-4o",
-            "temperature": 0.0,
+            "model": "gpt-5.2",
+            "reasoning": {
+              "effort": "xhigh"
+            },
+            "service_tier": "default",
             "text": {
               "format": {
                 "name": "ExtractionSchema",
@@ -172,9 +175,9 @@
                 },
                 "strict": true,
                 "type": "json_schema"
-              }
-            },
-            "top_p": 1.0
+              },
+              "verbosity": "medium"
+            }
           },
           "custom_id": "<submission-2>-00000",
           "method": "POST",

@@ -24,6 +24,10 @@ from chronominer.common.request_options import (
         ("gemini-3.1-flash-lite", "xhigh", "high"),
         ("gemini-3.1-flash-lite", "minimal", "minimal"),
         ("gemini-3.1-pro", "xhigh", "high"),
+        ("gemini-3.1-pro", "minimal", "low"),
+        ("gemini-helium", "minimal", "minimal"),
+        ("gemini-helium", "xhigh", "xhigh"),
+        ("gemini-4-neon", "max", "xhigh"),
     ],
 )
 def test_gemini_3_takes_a_thinking_level_for_every_effort(
@@ -37,8 +41,8 @@ def test_gemini_3_takes_a_thinking_level_for_every_effort(
 @pytest.mark.parametrize(
     ("model", "limit", "budgets"),
     [
-        ("claude-sonnet-4-5", 64000, (16384, 24576, 32768)),
-        ("claude-opus-4-1", 32000, (16384, 24576, 31744)),
+        ("claude-haiku-4-5", 64000, (16384, 24576, 32768)),
+        ("claude-haiku-4-5", 32000, (16384, 24576, 31744)),
     ],
 )
 def test_claude_budgets_grow_above_high_within_the_output_limit(

@@ -17,7 +17,7 @@
         {
           "batch_id": "<openai-batch-1>",
           "metadata": {
-            "model": "gpt-4o",
+            "model": "gpt-5.2",
             "request_count": 2,
             "submission_id": "<submission-1>"
           },
@@ -35,7 +35,7 @@
     "failed_chunks": [
       2
     ],
-    "model_name": "gpt-4o",
+    "model_name": "gpt-5.2",
     "partial": true,
     "schema_name": "FlatEntries",
     "schema_sha256": "ff1e47033cdedea26aadcdcbea0624e08673a5dc4b54ab95bd1e824529da6dfd",

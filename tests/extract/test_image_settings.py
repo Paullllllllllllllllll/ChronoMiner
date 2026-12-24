@@ -63,7 +63,7 @@ def test_model_type_and_section(provider: str, model: str, expected: str) -> Non
 
 
 def test_the_model_name_is_lowercased() -> None:
-    assert settings("GPT-4o")["model_name"] == "gpt-4o"
+    assert settings("GPT-5.2")["model_name"] == "gpt-5.2"
 
 
 def test_recommended_openai_settings() -> None:
@@ -113,8 +113,8 @@ def test_a_detail_applies_only_where_the_section_takes_it() -> None:
 
 
 def test_openai_keeps_auto_and_falls_back_to_high() -> None:
-    assert settings("gpt-4o", detail="auto")["resolved_detail"] == "auto"
-    cfg = settings("gpt-4o")
+    assert settings("gpt-5.2", detail="auto")["resolved_detail"] == "auto"
+    cfg = settings("gpt-5.2")
     assert cfg["resolved_detail"] == "high"
     assert cfg["cap_policy"] == "profile-v1"
 

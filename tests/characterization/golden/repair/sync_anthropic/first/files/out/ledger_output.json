@@ -6,7 +6,7 @@
     "failed_chunks": [
       2
     ],
-    "model_name": "claude-sonnet-4-5",
+    "model_name": "claude-haiku-4-5",
     "partial": true,
     "schema_name": "FlatEntries",
     "schema_sha256": "ff1e47033cdedea26aadcdcbea0624e08673a5dc4b54ab95bd1e824529da6dfd",
@@ -39,7 +39,7 @@
           ]
         },
         "response_data": {
-          "model": "claude-sonnet-4-5",
+          "model": "claude-haiku-4-5",
           "provider": "anthropic",
           "usage": {
             "cached_tokens": 0,

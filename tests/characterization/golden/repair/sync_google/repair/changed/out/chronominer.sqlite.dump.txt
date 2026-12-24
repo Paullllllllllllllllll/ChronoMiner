@@ -22,7 +22,7 @@
     "chunking_method": "auto",
     "chunking_text_version": 2,
     "document_total_chunks": 2,
-    "model_name": "gemini-2.5-flash",
+    "model_name": "gemini-3.6-flash",
     "schema_name": "FlatEntries"
   },
   "run_id": "<run-1>",
@@ -72,7 +72,7 @@
   "f_source_page": "source_page record-0",
   "idx": 0,
   "kind": "chunk",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "provider": "google",
   "run_id": "<run-1>",
   "schema_name": "FlatEntries",
@@ -99,7 +99,7 @@
   "f_source_page": "source_page record-3",
   "idx": 1,
   "kind": "chunk",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "provider": "google",
   "run_id": "<run-2>",
   "schema_name": "FlatEntries",
@@ -150,7 +150,7 @@
   "idx": 0,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "provider": "google",
   "raw": {
     "additional_kwargs": {},
@@ -172,7 +172,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "gemini-2.5-flash",
+      "model_name": "gemini-3.6-flash",
       "status": "completed"
     },
     "tool_calls": [],
@@ -209,7 +209,7 @@
   "idx": 1,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "provider": "google",
   "raw": null,
   "raw_kind": null,
@@ -238,7 +238,7 @@
   "idx": 1,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "provider": "google",
   "raw": {
     "additional_kwargs": {},
@@ -260,7 +260,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "gemini-2.5-flash",
+      "model_name": "gemini-3.6-flash",
       "status": "completed"
     },
     "tool_calls": [],
@@ -395,7 +395,7 @@
     },
     "model.model": {
       "source": "flag",
-      "value": "gemini-2.5-flash"
+      "value": "gemini-3.6-flash"
     },
     "model.openrouter_provider": {
       "source": "default",
@@ -549,7 +549,7 @@
     },
     "model.model": {
       "source": "flag",
-      "value": "gemini-2.5-flash"
+      "value": "gemini-3.6-flash"
     },
     "model.openrouter_provider": {
       "source": "flag",
@@ -645,7 +645,7 @@
   "idx": 0,
   "kind": "chunk",
   "label": "1-18",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "outcome": "ok",
   "provenance": {
     "chunk_range": [
@@ -692,7 +692,7 @@
   "idx": 1,
   "kind": "chunk",
   "label": "19-35",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "outcome": "ok",
   "provenance": {
     "chunk_range": [
@@ -724,7 +724,7 @@
   "document": "ledger",
   "entry_index": 0,
   "item": "item record-0",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "notes": "notes record-0",
   "price": 1.5,
   "provider": "google",
@@ -740,7 +740,7 @@
   "document": "ledger",
   "entry_index": 0,
   "item": "item record-3",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "notes": "notes record-3",
   "price": 4.5,
   "provider": "google",
@@ -759,7 +759,7 @@
   "error": null,
   "error_type": null,
   "label": "1-18",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "outcome": "ok",
   "output_text": {
     "contains_no_content_of_requested_type": false,
@@ -796,7 +796,7 @@
   "error": null,
   "error_type": null,
   "label": "19-35",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.6-flash",
   "outcome": "ok",
   "output_text": {
     "contains_no_content_of_requested_type": false,

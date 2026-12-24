@@ -22,7 +22,7 @@
     "chunking_method": "auto",
     "chunking_text_version": 2,
     "document_total_chunks": 2,
-    "model_name": "gpt-4o",
+    "model_name": "gpt-5.2",
     "schema_name": "FlatEntries"
   },
   "run_id": "<run-3>",
@@ -72,7 +72,7 @@
   "f_source_page": "source_page record-0",
   "idx": 0,
   "kind": "chunk",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "run_id": "<run-2>",
   "schema_name": "FlatEntries",
@@ -123,7 +123,7 @@
   "idx": 0,
   "kind": "chunk",
   "latency": null,
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": {
     "custom_id": "<submission-1>-00000",
@@ -133,7 +133,7 @@
       "body": {
         "created_at": "<timestamp>",
         "id": "resp_fake0001",
-        "model": "gpt-4o",
+        "model": "gpt-5.2",
         "object": "response",
         "output": [
           {
@@ -203,8 +203,11 @@
       }
     ],
     "max_output_tokens": 4096,
-    "model": "gpt-4o",
-    "temperature": 0.0,
+    "model": "gpt-5.2",
+    "reasoning": {
+      "effort": "xhigh"
+    },
+    "service_tier": "default",
     "text": {
       "format": {
         "name": "ExtractionSchema",
@@ -305,9 +308,9 @@
         },
         "strict": true,
         "type": "json_schema"
-      }
-    },
-    "top_p": 1.0
+      },
+      "verbosity": "medium"
+    }
   },
   "response_id": 1,
   "role": "extract",
@@ -333,7 +336,7 @@
   "idx": 1,
   "kind": "chunk",
   "latency": null,
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": {
     "custom_id": "<submission-1>-00001",
@@ -375,8 +378,11 @@
       }
     ],
     "max_output_tokens": 4096,
-    "model": "gpt-4o",
-    "temperature": 0.0,
+    "model": "gpt-5.2",
+    "reasoning": {
+      "effort": "xhigh"
+    },
+    "service_tier": "default",
     "text": {
       "format": {
         "name": "ExtractionSchema",
@@ -477,9 +483,9 @@
         },
         "strict": true,
         "type": "json_schema"
-      }
-    },
-    "top_p": 1.0
+      },
+      "verbosity": "medium"
+    }
   },
   "response_id": 2,
   "role": "extract",
@@ -603,7 +609,7 @@
     },
     "model.model": {
       "source": "flag",
-      "value": "gpt-4o"
+      "value": "gpt-5.2"
     },
     "model.openrouter_provider": {
       "source": "default",
@@ -830,7 +836,7 @@
     },
     "model.model": {
       "source": "flag",
-      "value": "gpt-4o"
+      "value": "gpt-5.2"
     },
     "model.openrouter_provider": {
       "source": "default",
@@ -959,8 +965,11 @@
       }
     ],
     "max_output_tokens": 4096,
-    "model": "gpt-4o",
-    "temperature": 0.0,
+    "model": "gpt-5.2",
+    "reasoning": {
+      "effort": "xhigh"
+    },
+    "service_tier": "default",
     "text": {
       "format": {
         "name": "ExtractionSchema",
@@ -1061,9 +1070,9 @@
         },
         "strict": true,
         "type": "json_schema"
-      }
-    },
-    "top_p": 1.0
+      },
+      "verbosity": "medium"
+    }
   },
   "submission_id": "<submission-1>"
 }
@@ -1094,8 +1103,11 @@
       }
     ],
     "max_output_tokens": 4096,
-    "model": "gpt-4o",
-    "temperature": 0.0,
+    "model": "gpt-5.2",
+    "reasoning": {
+      "effort": "xhigh"
+    },
+    "service_tier": "default",
     "text": {
       "format": {
         "name": "ExtractionSchema",
@@ -1196,9 +1208,9 @@
         },
         "strict": true,
         "type": "json_schema"
-      }
-    },
-    "top_p": 1.0
+      },
+      "verbosity": "medium"
+    }
   },
   "submission_id": "<submission-1>"
 }
@@ -1229,8 +1241,11 @@
       }
     ],
     "max_output_tokens": 4096,
-    "model": "gpt-4o",
-    "temperature": 0.0,
+    "model": "gpt-5.2",
+    "reasoning": {
+      "effort": "xhigh"
+    },
+    "service_tier": "default",
     "text": {
       "format": {
         "name": "ExtractionSchema",
@@ -1331,9 +1346,9 @@
         },
         "strict": true,
         "type": "json_schema"
-      }
-    },
-    "top_p": 1.0
+      },
+      "verbosity": "medium"
+    }
   },
   "submission_id": "<submission-2>"
 }
@@ -1350,7 +1365,7 @@
   "finalized_at": "<datetime>",
   "intent_at": "<datetime>",
   "last_checked_at": "<datetime>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "part": 1,
   "provider": "openai",
   "provider_status": "completed",
@@ -1369,7 +1384,7 @@
   "finalized_at": null,
   "intent_at": "<datetime>",
   "last_checked_at": null,
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "part": 1,
   "provider": "openai",
   "provider_status": null,
@@ -1404,7 +1419,7 @@
   "idx": 0,
   "kind": "chunk",
   "label": "1-17",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "provenance": {
     "chunk_range": [
@@ -1446,7 +1461,7 @@
   "idx": 1,
   "kind": "chunk",
   "label": "18-35",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": null,
   "provenance": {
     "chunk_range": [
@@ -1472,7 +1487,7 @@
   "document": "ledger",
   "entry_index": 0,
   "item": "item record-0",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "notes": "notes record-0",
   "price": 1.5,
   "provider": "openai",
@@ -1491,7 +1506,7 @@
   "error": null,
   "error_type": null,
   "label": "1-17",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "output_text": {
     "contains_no_content_of_requested_type": false,
@@ -1528,7 +1543,7 @@
   "error": null,
   "error_type": null,
   "label": "18-35",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": null,
   "output_text": null,
   "provider": "openai",

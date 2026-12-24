@@ -39,7 +39,7 @@
         "low_max_side_px": 512,
         "max_image_bytes": 50000000,
         "max_pixels_per_page": 24000000,
-        "model_name": "gpt-4o",
+        "model_name": "gpt-5.2",
         "native_fallback_dpi": 300,
         "payload_format": "jpeg",
         "provider": "openai",
@@ -48,15 +48,15 @@
         "resolved_detail": "high",
         "target_dpi": 72
       },
-      "image_settings_fingerprint": "df7d14be1407e4db6ddd83331927d858077de47d4063269874dd27f0a074b01b",
-      "model_name": "gpt-4o",
+      "image_settings_fingerprint": "b3095d246701ce79d9149470c204afa99e225bd03cdbe097c0136c7c51b618bf",
+      "model_name": "gpt-5.2",
       "model_type": "openai",
       "pillow_version": "<version>",
       "pymupdf_version": "<version>",
       "source_file": "book.pdf",
       "source_sha256": "<sha256>"
     },
-    "model_name": "gpt-4o",
+    "model_name": "gpt-5.2",
     "schema_name": "FlatEntries"
   },
   "run_id": "<run-1>",
@@ -83,7 +83,7 @@
     "low_max_side_px": 512,
     "max_image_bytes": 50000000,
     "max_pixels_per_page": 24000000,
-    "model_name": "gpt-4o",
+    "model_name": "gpt-5.2",
     "model_type": "openai",
     "native_fallback_dpi": 300,
     "payload_format": "jpeg",
@@ -131,7 +131,7 @@
   "f_source_page": "source_page page-0",
   "idx": 0,
   "kind": "chunk",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "run_id": "<run-3>",
   "schema_name": "FlatEntries",
@@ -158,7 +158,7 @@
   "f_source_page": "source_page page-1",
   "idx": 1,
   "kind": "chunk",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "run_id": "<run-3>",
   "schema_name": "FlatEntries",
@@ -209,7 +209,7 @@
   "idx": 0,
   "kind": "chunk",
   "latency": null,
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": {
     "custom_id": "<submission-1>-00000",
@@ -219,7 +219,7 @@
       "body": {
         "created_at": "<timestamp>",
         "id": "resp_fake0001",
-        "model": "gpt-4o",
+        "model": "gpt-5.2",
         "object": "response",
         "output": [
           {
@@ -294,8 +294,11 @@
       }
     ],
     "max_output_tokens": 4096,
-    "model": "gpt-4o",
-    "temperature": 0.0,
+    "model": "gpt-5.2",
+    "reasoning": {
+      "effort": "xhigh"
+    },
+    "service_tier": "default",
     "text": {
       "format": {
         "name": "ExtractionSchema",
@@ -396,9 +399,9 @@
         },
         "strict": true,
         "type": "json_schema"
-      }
-    },
-    "top_p": 1.0
+      },
+      "verbosity": "medium"
+    }
   },
   "response_id": 1,
   "role": "extract",
@@ -424,7 +427,7 @@
   "idx": 1,
   "kind": "chunk",
   "latency": null,
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": {
     "custom_id": "<submission-1>-00001",
@@ -434,7 +437,7 @@
       "body": {
         "created_at": "<timestamp>",
         "id": "resp_fake0002",
-        "model": "gpt-4o",
+        "model": "gpt-5.2",
         "object": "response",
         "output": [
           {
@@ -509,8 +512,11 @@
       }
     ],
     "max_output_tokens": 4096,
-    "model": "gpt-4o",
-    "temperature": 0.0,
+    "model": "gpt-5.2",
+    "reasoning": {
+      "effort": "xhigh"
+    },
+    "service_tier": "default",
     "text": {
       "format": {
         "name": "ExtractionSchema",
@@ -611,9 +617,9 @@
         },
         "strict": true,
         "type": "json_schema"
-      }
-    },
-    "top_p": 1.0
+      },
+      "verbosity": "medium"
+    }
   },
   "response_id": 2,
   "role": "extract",
@@ -737,7 +743,7 @@
     },
     "model.model": {
       "source": "flag",
-      "value": "gpt-4o"
+      "value": "gpt-5.2"
     },
     "model.openrouter_provider": {
       "source": "default",
@@ -907,8 +913,11 @@
       }
     ],
     "max_output_tokens": 4096,
-    "model": "gpt-4o",
-    "temperature": 0.0,
+    "model": "gpt-5.2",
+    "reasoning": {
+      "effort": "xhigh"
+    },
+    "service_tier": "default",
     "text": {
       "format": {
         "name": "ExtractionSchema",
@@ -1009,9 +1018,9 @@
         },
         "strict": true,
         "type": "json_schema"
-      }
-    },
-    "top_p": 1.0
+      },
+      "verbosity": "medium"
+    }
   },
   "submission_id": "<submission-1>"
 }
@@ -1047,8 +1056,11 @@
       }
     ],
     "max_output_tokens": 4096,
-    "model": "gpt-4o",
-    "temperature": 0.0,
+    "model": "gpt-5.2",
+    "reasoning": {
+      "effort": "xhigh"
+    },
+    "service_tier": "default",
     "text": {
       "format": {
         "name": "ExtractionSchema",
@@ -1149,9 +1161,9 @@
         },
         "strict": true,
         "type": "json_schema"
-      }
-    },
-    "top_p": 1.0
+      },
+      "verbosity": "medium"
+    }
   },
   "submission_id": "<submission-1>"
 }
@@ -1168,7 +1180,7 @@
   "finalized_at": "<datetime>",
   "intent_at": "<datetime>",
   "last_checked_at": "<datetime>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "part": 1,
   "provider": "openai",
   "provider_status": "completed",
@@ -1203,7 +1215,7 @@
   "idx": 0,
   "kind": "chunk",
   "label": "page_0001",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "provenance": {
     "chunk_range": null,
@@ -1274,7 +1286,7 @@
   "idx": 1,
   "kind": "chunk",
   "label": "page_0002",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "provenance": {
     "chunk_range": null,
@@ -1330,7 +1342,7 @@
   "document": "book",
   "entry_index": 0,
   "item": "item page-0",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "notes": "notes page-0",
   "price": 1.5,
   "provider": "openai",
@@ -1346,7 +1358,7 @@
   "document": "book",
   "entry_index": 0,
   "item": "item page-1",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "notes": "notes page-1",
   "price": 2.5,
   "provider": "openai",
@@ -1365,7 +1377,7 @@
   "error": null,
   "error_type": null,
   "label": "page_0001",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "output_text": {
     "contains_no_content_of_requested_type": false,
@@ -1402,7 +1414,7 @@
   "error": null,
   "error_type": null,
   "label": "page_0002",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "output_text": {
     "contains_no_content_of_requested_type": false,

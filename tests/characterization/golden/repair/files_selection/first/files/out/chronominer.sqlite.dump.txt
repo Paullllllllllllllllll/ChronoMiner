@@ -22,7 +22,7 @@
     "chunking_method": "auto",
     "chunking_text_version": 2,
     "document_total_chunks": 2,
-    "model_name": "gpt-4o",
+    "model_name": "gpt-5.2",
     "schema_name": "FlatEntries"
   },
   "run_id": "<run-1>",
@@ -35,7 +35,7 @@
     "chunking_method": "auto",
     "chunking_text_version": 2,
     "document_total_chunks": 2,
-    "model_name": "gpt-4o",
+    "model_name": "gpt-5.2",
     "schema_name": "FlatEntries"
   },
   "run_id": "<run-1>",
@@ -105,7 +105,7 @@
   "f_source_page": "source_page record-0",
   "idx": 0,
   "kind": "chunk",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "run_id": "<run-1>",
   "schema_name": "FlatEntries",
@@ -132,7 +132,7 @@
   "f_source_page": "source_page record-0",
   "idx": 0,
   "kind": "chunk",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "run_id": "<run-1>",
   "schema_name": "FlatEntries",
@@ -201,7 +201,7 @@
   "idx": 0,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": {
     "additional_kwargs": {},
@@ -223,7 +223,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "gpt-4o",
+      "model_name": "gpt-5.2",
       "status": "completed"
     },
     "tool_calls": [],
@@ -260,7 +260,7 @@
   "idx": 1,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": null,
   "raw_kind": null,
@@ -289,7 +289,7 @@
   "idx": 0,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": {
     "additional_kwargs": {},
@@ -311,7 +311,7 @@
     "invalid_tool_calls": [],
     "name": null,
     "response_metadata": {
-      "model_name": "gpt-4o",
+      "model_name": "gpt-5.2",
       "status": "completed"
     },
     "tool_calls": [],
@@ -348,7 +348,7 @@
   "idx": 1,
   "kind": "chunk",
   "latency": "<duration>",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "provider": "openai",
   "raw": null,
   "raw_kind": null,
@@ -475,7 +475,7 @@
     },
     "model.model": {
       "source": "flag",
-      "value": "gpt-4o"
+      "value": "gpt-5.2"
     },
     "model.openrouter_provider": {
       "source": "default",
@@ -601,7 +601,7 @@
   "idx": 0,
   "kind": "chunk",
   "label": "1-17",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "provenance": {
     "chunk_range": [
@@ -635,7 +635,7 @@
   "idx": 1,
   "kind": "chunk",
   "label": "18-35",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "failed",
   "provenance": {
     "chunk_range": [
@@ -682,7 +682,7 @@
   "idx": 0,
   "kind": "chunk",
   "label": "1-17",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "provenance": {
     "chunk_range": [
@@ -716,7 +716,7 @@
   "idx": 1,
   "kind": "chunk",
   "label": "18-35",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "failed",
   "provenance": {
     "chunk_range": [
@@ -748,7 +748,7 @@
   "document": "annals",
   "entry_index": 0,
   "item": "item record-0",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "notes": "notes record-0",
   "price": 1.5,
   "provider": "openai",
@@ -764,7 +764,7 @@
   "document": "ledger",
   "entry_index": 0,
   "item": "item record-0",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "notes": "notes record-0",
   "price": 1.5,
   "provider": "openai",
@@ -783,7 +783,7 @@
   "error": null,
   "error_type": null,
   "label": "1-17",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "output_text": {
     "contains_no_content_of_requested_type": false,
@@ -820,7 +820,7 @@
   "error": "Error code: 400 - invalid request",
   "error_type": "FakeAPIError",
   "label": "18-35",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "failed",
   "output_text": null,
   "provider": "openai",
@@ -844,7 +844,7 @@
   "error": null,
   "error_type": null,
   "label": "1-17",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "ok",
   "output_text": {
     "contains_no_content_of_requested_type": false,
@@ -881,7 +881,7 @@
   "error": "Error code: 400 - invalid request",
   "error_type": "FakeAPIError",
   "label": "18-35",
-  "model": "gpt-4o",
+  "model": "gpt-5.2",
   "outcome": "failed",
   "output_text": null,
   "provider": "openai",
