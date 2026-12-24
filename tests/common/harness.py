@@ -27,6 +27,7 @@ from typing import Any
 import pytest
 
 from chronominer.common import sqlite as common_sqlite
+from chronominer.common.images import RENDER_WORKERS
 from chronominer.common.testing import (
     XDG_VARS,
     LaunchEntry,
@@ -146,7 +147,12 @@ class Harness:
         self._environment: dict[str, str | None] = {}
 
     def launches_tool(self, args: Any, executable: Any = None) -> bool:
-        """Return True when a Popen argv would start the tool."""
+        """Return True when a Popen argv would start the tool.
+
+        A render helper is no launch of the tool: it only builds page images.
+        """
+        if isinstance(args, list) and f"{self.package}.common.render_child" in args:
+            return False
         return launches_entry(args, executable, self.entry)
 
     def is_secret(self, name: str) -> bool:
@@ -266,6 +272,7 @@ class Harness:
         patch.setattr(settings, "DEFAULT_SETTINGS_PATH", real_settings)
         if hasattr(settings, "DEFAULT_LOGS_DIR"):
             patch.setattr(settings, "DEFAULT_LOGS_DIR", tmp_path / "logs")
+        patch.setattr(RENDER_WORKERS, "limit", 0)
         self._block(patch)
         loggers = {
             name: (list(logger.handlers), logger.level)

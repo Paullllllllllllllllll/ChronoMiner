@@ -100,6 +100,7 @@ def test_a_renewal_and_a_write_that_start_after_expiry_fail_but_responses_stay(
             reader = _reader(db)
             try:
                 first = _start(store.write_unit(lease, _result(0, "before")))
+                await _until(lambda: bool(busy))
                 renewal = _start(store.renew(lease))
                 second = _start(store.write_unit(lease, _result(1, "after")))
                 row = ResponseRow(

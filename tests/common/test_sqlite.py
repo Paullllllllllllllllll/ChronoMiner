@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import json
 import sqlite3
+import time
 from pathlib import Path
 from typing import Any
 
@@ -478,6 +479,80 @@ def test_a_failed_commit_rolls_back_and_later_writes_work(tmp_path: Path) -> Non
 
     assert read_rows(db, "children") == []
     assert [row["doc_hash"] for row in read_rows(db, "documents")] == ["kept"]
+
+
+def test_queued_writes_share_a_commit_and_a_failed_one_undoes_only_itself(
+    tmp_path: Path,
+) -> None:
+    db = tmp_path / "shared.sqlite"
+    commits: list[str] = []
+
+    async def main() -> list[object]:
+        async with SqliteWriter(db) as writer:
+
+            def create(connection: sqlite3.Connection) -> None:
+                connection.execute("CREATE TABLE t (id INTEGER PRIMARY KEY)")
+                connection.set_trace_callback(commits.append)
+
+            await writer.transaction(create)
+
+            def insert(number: int, fail: bool = False) -> Any:
+                def write(connection: sqlite3.Connection) -> int:
+                    connection.execute("INSERT INTO t VALUES (?)", (number,))
+                    if fail:
+                        raise ValueError(f"write {number}")
+                    return number
+
+                return writer.transaction(write)
+
+            return await asyncio.gather(
+                writer.transaction(lambda c: time.sleep(0.1)),
+                *(insert(n, fail=n == 2) for n in (1, 2, 3)),
+                insert(1),
+                return_exceptions=True,
+            )
+
+    _, one, two, three, again = asyncio.run(main())
+
+    assert (one, three) == (1, 3)
+    assert isinstance(two, ValueError)
+    assert isinstance(again, sqlite3.IntegrityError)
+    assert [row["id"] for row in read_rows(db, "t")] == [1, 3]
+    assert commits.count("COMMIT") <= 3
+
+
+def test_writes_run_again_alone_when_an_error_ends_their_transaction(
+    tmp_path: Path,
+) -> None:
+    db = tmp_path / "lost.sqlite"
+
+    async def main() -> list[object]:
+        async with SqliteWriter(db) as writer:
+            await writer.transaction(lambda c: c.execute("CREATE TABLE t (id)"))
+
+            def lose(connection: sqlite3.Connection) -> None:
+                connection.execute("INSERT INTO t VALUES (2)")
+                connection.execute("ROLLBACK")
+                raise ValueError("lost")
+
+            def insert(number: int) -> Any:
+                return writer.transaction(
+                    lambda c: c.execute("INSERT INTO t VALUES (?)", (number,)).rowcount
+                )
+
+            return await asyncio.gather(
+                writer.transaction(lambda c: time.sleep(0.1)),
+                insert(1),
+                writer.transaction(lose),
+                insert(3),
+                return_exceptions=True,
+            )
+
+    _, one, lost, three = asyncio.run(main())
+
+    assert (one, three) == (1, 1)
+    assert isinstance(lost, ValueError)
+    assert [row["id"] for row in read_rows(db, "t")] == [1, 3]
 
 
 def test_queue_size_must_be_positive(tmp_path: Path) -> None:

@@ -27,8 +27,10 @@ import logging
 import math
 import re
 import threading
+import time
+from collections import deque
 from collections.abc import AsyncIterator, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, ClassVar, Self
 
@@ -45,6 +47,7 @@ from .native import (
     native_page_dpi,
     resolve_target_size,
 )
+from .render_workers import RenderJob, RenderWorkers
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +55,9 @@ logger = logging.getLogger(__name__)
 # open at once render from several threads.
 PYMUPDF_LOCK = threading.RLock()
 """The lock every PyMuPDF call of the process holds that can run beside another."""
+
+RENDER_WORKERS = RenderWorkers()
+"""The helper processes of this process's page sources."""
 
 POINTS_PER_INCH = 72.0
 DEFAULT_LOW_MAX_SIDE_PX = 512
@@ -411,8 +417,42 @@ class PageSource:
         raise NotImplementedError
 
     def build_payload(self, index: int) -> PagePayload:
-        """Render or load, preprocess and encode the page at *index*."""
+        """Render or load, preprocess and encode the page at *index* (0-based).
+
+        The page is built in a helper process while there are any
+        (:class:`~.render_workers.RenderWorkers`), else here.
+        """
+        payload: PagePayload | None = RENDER_WORKERS.build(self._job(index))
+        if payload is None:
+            start, before = time.perf_counter(), time.thread_time()
+            payload = self._build(index)
+            work = time.thread_time() - before
+            RENDER_WORKERS.built(start, time.perf_counter(), work)
+        else:
+            payload = self._own(payload, index)
+        if payload.provenance["downscale_reason"] != "none":
+            name = self.img_cfg.get("model_name", "")
+            logger.info(format_downscale_log(index + 1, payload.provenance, name))
+        return payload
+
+    def _build(self, index: int) -> PagePayload:
+        """Build the page at *index* in this process."""
         raise NotImplementedError
+
+    def _job(self, index: int) -> RenderJob:
+        """Return what a helper process needs to build the page at *index*."""
+        return RenderJob(
+            self.source_path,
+            index,
+            self.img_cfg,
+            self.model_type,
+            self.section,
+            self.payload_sha256_key,
+        )
+
+    def _own(self, payload: PagePayload, index: int) -> PagePayload:
+        """Return a helper's *payload* under this source's name of the page."""
+        return replace(payload, index=index, image_name=self.image_name(index))
 
     def settings_provenance(self) -> dict[str, Any]:
         """Source, library versions, settings and their fingerprint."""
@@ -482,8 +522,6 @@ class PageSource:
             provenance[self.payload_sha256_key] = hashlib.sha256(data).hexdigest()
         if effective_dpi is not None:
             provenance["effective_dpi"] = effective_dpi
-        if provenance["downscale_reason"] != "none":
-            logger.info(format_downscale_log(page.index + 1, provenance, model_name))
         return PagePayload(
             base64=base64.b64encode(data).decode("utf-8"),
             image_name=page.image_name,
@@ -589,8 +627,7 @@ class PdfPageSource(PageSource):
                 zoom *= math.sqrt(self.max_pixels / area) * 0.9999
         return float(zoom)
 
-    def build_payload(self, index: int) -> PagePayload:
-        """Render, preprocess and encode page *index* (0-based)."""
+    def _build(self, index: int) -> PagePayload:
         if self._doc is None:
             raise RuntimeError("PDF page source is closed")
         cfg = self.img_cfg
@@ -715,8 +752,10 @@ class FolderPageSource(PageSource):
         """Filename of the image at *index* (0-based)."""
         return self.image_paths[index].name
 
-    def build_payload(self, index: int) -> PagePayload:
-        """Load, preprocess and encode the image at *index* (0-based)."""
+    def _job(self, index: int) -> RenderJob:
+        return replace(super()._job(index), path=self.image_paths[index], index=None)
+
+    def _build(self, index: int) -> PagePayload:
         image_path = self.image_paths[index]
         source_bytes = image_path.read_bytes()
         with Image.open(io.BytesIO(source_bytes)) as image_file:
@@ -770,6 +809,44 @@ class FolderPageSource(PageSource):
         return provenance
 
 
+_worker_source: PdfPageSource | None = None
+
+
+def build_job(job: RenderJob) -> PagePayload:
+    """Build the page of *job* in this helper process.
+
+    The last PDF stays open for the next job.
+    """
+    global _worker_source
+    if job.index is None:
+        return FolderPageSource(
+            job.path.parent,
+            job.img_cfg,
+            job.model_type,
+            image_paths=[job.path],
+            section=job.section,
+            payload_sha256_key=job.payload_sha256_key,
+        )._build(0)
+    source = _worker_source
+    if source is None or (source.source_path, source.img_cfg) != (
+        job.path,
+        job.img_cfg,
+    ):
+        if source is not None:
+            source.close()
+        _worker_source = source = PdfPageSource(
+            job.path,
+            job.img_cfg,
+            job.model_type,
+            section=job.section,
+            payload_sha256_key=job.payload_sha256_key,
+        )
+    payload = source._build(job.index)
+    # MuPDF would keep the decoded scans of up to 256 MB of pages.
+    pymupdf.TOOLS.store_shrink(100)
+    return payload
+
+
 def check_failure_rate(
     source_name: str,
     total: int,
@@ -798,22 +875,44 @@ async def stream_payloads(
 ) -> AsyncIterator[PagePayload | PageError]:
     """Yield the payloads of *indices* (0-based; all pages by default) in order.
 
-    Pages build one at a time in a worker thread. A failed page yields a
-    ``PageError``; after the last page, ``check_failure_rate`` runs.
+    Pages build one at a time in a worker thread, or as many at once as there
+    are helper processes. A failed page yields a ``PageError``; after the last
+    page, ``check_failure_rate`` runs.
     """
     total = len(source)
     wanted = range(total) if indices is None else indices
     needed = [i for i in wanted if 0 <= i < total]
     failed = 0
-    for index in needed:
-        result: PagePayload | PageError
-        try:
-            result = await asyncio.to_thread(source.build_payload, index)
-        except Exception as exc:  # noqa: BLE001 - a failed page is reported
-            failed += 1
-            logger.error(f"Error preparing page {index + 1} of {source.source_path}")
-            result = PageError(index, source.image_name(index), str(exc))
-        yield result
+    waiting = iter(needed)
+    building: deque[tuple[int, asyncio.Future[PagePayload]]] = deque()
+
+    def start_builds() -> None:
+        while len(building) < max(1, RENDER_WORKERS.ready):
+            index = next(waiting, None)
+            if index is None:
+                return
+            build = asyncio.to_thread(source.build_payload, index)
+            building.append((index, asyncio.ensure_future(build)))
+
+    try:
+        start_builds()
+        while building:
+            index, build = building[0]
+            result: PagePayload | PageError
+            try:
+                result = await build
+            except Exception as exc:  # noqa: BLE001 - a failed page is reported
+                failed += 1
+                logger.error(
+                    f"Error preparing page {index + 1} of {source.source_path}"
+                )
+                result = PageError(index, source.image_name(index), str(exc))
+            building.popleft()
+            yield result
+            start_builds()
+    finally:
+        if building:
+            await asyncio.gather(*(b for _, b in building), return_exceptions=True)
     check_failure_rate(source.source_path.name, len(needed), failed, threshold)
 
 

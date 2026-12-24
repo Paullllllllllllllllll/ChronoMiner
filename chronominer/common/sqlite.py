@@ -10,11 +10,13 @@ writer opens it.
 Within a process, one dedicated thread owns the writer's connection and runs
 every write, which serializes writes submitted from parallel tasks. A write is
 a function run inside ``BEGIN IMMEDIATE ... COMMIT``; it commits or rolls back
-as a whole. With the rollback journal a commit waits until every open read has
-ended, so a write that is still busy after the busy timeout stays in memory
-and is retried with backoff, without limit, while a callback warns at most
-once per interval. Any other error (a full disk, a constraint) propagates at
-once. The writer counts pending writes, and pipelines await
+as a whole. Writes that wait in the queue together share one transaction, each
+inside its own savepoint, so an error undoes its write alone; every caller still
+gets its result only after the commit. With the rollback journal a commit waits
+until every open read has ended, so a write that is still busy after the busy
+timeout stays in memory and is retried with backoff, without limit, while a
+callback warns at most once per interval. Any other error (a full disk, a
+constraint) propagates at once. The writer counts pending writes, and pipelines await
 :meth:`SqliteWriter.wait_capacity` to pause new work while writes wait.
 
 Readers open short read-only connections (``file:...?mode=ro``) through
@@ -25,7 +27,9 @@ commit refuses new reads, so a read that is still busy after the busy timeout
 is retried with the writer's backoff, without limit. While a writer of this
 process has the file open, the read shares its warning callback and interval;
 otherwise it logs. The connection then holds one read transaction until it
-closes, so its queries see one state and are not refused later.
+closes, so its queries see one state and are not refused later. Reads and the
+commits of this process's writer take turns (:class:`_Gate`), because SQLite
+itself would wait for the other's lock in naps.
 """
 
 from __future__ import annotations
@@ -39,6 +43,7 @@ import re
 import sqlite3
 import threading
 import time
+from collections import deque
 from collections.abc import (
     Callable,
     Collection,
@@ -48,7 +53,7 @@ from collections.abc import (
     Sequence,
 )
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 from types import TracebackType
 from typing import Any, TypeVar
@@ -56,6 +61,7 @@ from typing import Any, TypeVar
 DEFAULT_BUSY_TIMEOUT = 30.0
 DEFAULT_WARN_INTERVAL = 60.0
 DEFAULT_QUEUE_SIZE = 32
+MAX_WRITES_PER_COMMIT = 64
 RETRY_DELAY_MIN = 0.05
 RETRY_DELAY_MAX = 2.0
 
@@ -298,32 +304,97 @@ class _BusyWait:
         callback(self.path, waited)
 
 
-_OPEN_WRITERS: dict[Path, list[_BusyWait]] = {}
-_OPEN_WRITERS_LOCK = threading.Lock()
+class _Gate:
+    """Lets the reads and the commits of this process take turns.
+
+    Under the rollback journal they exclude each other, and SQLite waits for
+    its locks in naps of up to 100 ms; this hands over at once. It only
+    shortens waits: whoever waits longer than *limit* goes on and leaves the
+    rest to SQLite's busy timeout.
+    """
+
+    limit = 1.0
+
+    def __init__(self) -> None:
+        self._turn = threading.Condition()
+        self._readers = 0
+        self._committing = False
+
+    def begin_read(self) -> None:
+        with self._turn:
+            self._turn.wait_for(lambda: not self._committing, self.limit)
+            self._readers += 1
+
+    def end_read(self) -> None:
+        with self._turn:
+            self._readers -= 1
+            self._turn.notify_all()
+
+    @contextlib.contextmanager
+    def commit(self) -> Iterator[None]:
+        """Hold new reads back while the block commits."""
+        with self._turn:
+            self._turn.wait_for(lambda: not self._readers, self.limit)
+            self._committing = True
+        try:
+            yield
+        finally:
+            with self._turn:
+                self._committing = False
+                self._turn.notify_all()
 
 
-def _register(busy: _BusyWait) -> None:
-    with _OPEN_WRITERS_LOCK:
-        _OPEN_WRITERS.setdefault(busy.path.resolve(), []).append(busy)
+@dataclass
+class _OpenFile:
+    """A database file that writers of this process have open.
+
+    *waits* holds the busy wait of each open writer, the newest last.
+    """
+
+    waits: list[_BusyWait] = field(default_factory=list)
+    gate: _Gate = field(default_factory=_Gate)
+
+
+_OPEN_FILES: dict[Path, _OpenFile] = {}
+_OPEN_FILES_LOCK = threading.Lock()
+
+
+def _register(busy: _BusyWait) -> _OpenFile:
+    with _OPEN_FILES_LOCK:
+        entry = _OPEN_FILES.setdefault(busy.path.resolve(), _OpenFile())
+        entry.waits.append(busy)
+        return entry
 
 
 def _unregister(busy: _BusyWait) -> None:
     key = busy.path.resolve()
-    with _OPEN_WRITERS_LOCK:
-        waits = _OPEN_WRITERS.get(key, [])
-        if busy in waits:
-            waits.remove(busy)
-        if not waits:
-            _OPEN_WRITERS.pop(key, None)
+    with _OPEN_FILES_LOCK:
+        entry = _OPEN_FILES.get(key)
+        if entry is not None and busy in entry.waits:
+            entry.waits.remove(busy)
+            if not entry.waits:
+                del _OPEN_FILES[key]
 
 
-def _busy_wait(path: Path) -> _BusyWait:
-    """Return the busy wait of the newest open writer on *path*, else a new one."""
-    with _OPEN_WRITERS_LOCK:
-        waits = _OPEN_WRITERS.get(path.resolve())
-        if waits:
-            return waits[-1]
-    return _BusyWait(path, DEFAULT_WARN_INTERVAL, None)
+def _open_file(path: Path) -> _OpenFile | None:
+    """Return the open file of *path*, or None when no writer has it open."""
+    with _OPEN_FILES_LOCK:
+        return _OPEN_FILES.get(path.resolve())
+
+
+def _newest_wait(entry: _OpenFile | None) -> _BusyWait | None:
+    with _OPEN_FILES_LOCK:
+        return entry.waits[-1] if entry is not None and entry.waits else None
+
+
+@dataclass
+class _Write:
+    """One queued write, its result or error, and the future that reports it."""
+
+    func: Callable[[sqlite3.Connection], Any]
+    future: concurrent.futures.Future[Any]
+    result: Any = None
+    error: BaseException | None = None
 
 
 class SqliteWriter:
@@ -361,6 +432,8 @@ class SqliteWriter:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._room: asyncio.Event | None = None
         self._pending = 0
+        self._queue: deque[_Write] = deque()
+        self._gate = _Gate()
 
     @property
     def pending(self) -> int:
@@ -396,7 +469,7 @@ class SqliteWriter:
             self._executor.shutdown(wait=False)
             self._executor = None
             raise
-        _register(self._busy)
+        self._gate = _register(self._busy).gate
 
     async def close(self) -> None:
         """Wait for the submitted writes, close the connection, stop the thread."""
@@ -434,21 +507,26 @@ class SqliteWriter:
     async def transaction(self, func: Callable[[sqlite3.Connection], T]) -> T:
         """Run *func* with the connection inside one transaction; return its result.
 
-        The writer thread runs ``BEGIN IMMEDIATE``, calls *func* and commits;
-        an error rolls the transaction back and is re-raised, a full database
-        as :class:`DatabaseFullError`. When a statement inside *func* finds
-        the database busy, the transaction is rolled back and *func* runs
+        The writer thread runs ``BEGIN IMMEDIATE``, calls *func* and commits,
+        together with the other writes that wait at that moment; an error
+        rolls *func*'s statements back and is re-raised, a full database as
+        :class:`DatabaseFullError`. When a statement finds the database busy,
+        or the shared transaction is lost, it is rolled back and *func* runs
         again, so *func* must act only through the connection.
         """
         executor = self._executor
         loop = self._loop
         if executor is None or loop is None:
             raise RuntimeError(f"SQLite writer for {self.path} is not open.")
-        future = executor.submit(self._transact, func)
+        future: concurrent.futures.Future[T] = concurrent.futures.Future()
+        # The caller waits through a shield, so nothing cancels the future.
+        future.set_running_or_notify_cancel()
+        self._queue.append(_Write(func, future))
         self._pending += 1
         if self._room is not None and self._pending >= self._queue_size:
             self._room.clear()
         future.add_done_callback(self._finished)
+        executor.submit(self._drain)
         wrapped = asyncio.wrap_future(future, loop=loop)
         wrapped.add_done_callback(_consume)
         return await asyncio.shield(wrapped)
@@ -510,46 +588,79 @@ class SqliteWriter:
             self._connection.close()
             self._connection = None
 
-    def _transact(self, func: Callable[[sqlite3.Connection], T]) -> T:
+    def _drain(self) -> None:
+        """Commit the waiting writes together and report their results."""
+        count = min(len(self._queue), MAX_WRITES_PER_COMMIT)
+        writes = [self._queue.popleft() for _ in range(count)]
+        if not writes:
+            return
+        if not self._commit(writes):
+            # The error of one write ended the shared transaction.
+            for write in writes:
+                self._commit([write])
+        for write in writes:
+            if write.error is not None:
+                write.future.set_exception(write.error)
+            else:
+                write.future.set_result(write.result)
+
+    def _commit(self, writes: Sequence[_Write]) -> bool:
+        """Run *writes* in one transaction and keep their results or errors.
+
+        Returns False when several writes shared a transaction that an error
+        ended as a whole: nothing is stored then and each must run again.
+        """
         connection = self._connection
-        if connection is None:
-            raise RuntimeError(f"SQLite writer for {self.path} is not open.")
         started = time.monotonic()
         delay = RETRY_DELAY_MIN
         while True:
+            for write in writes:
+                write.result = write.error = None
             try:
+                if connection is None:
+                    raise RuntimeError(f"SQLite writer for {self.path} is not open.")
                 connection.execute("BEGIN IMMEDIATE")
-            except sqlite3.OperationalError as exc:
+                for write in writes:
+                    self._run_write(connection, write)
+                while True:
+                    try:
+                        with self._gate.commit():
+                            connection.execute("COMMIT")
+                        return True
+                    except sqlite3.OperationalError as exc:
+                        if not is_busy(exc) or not connection.in_transaction:
+                            raise
+                        delay = self._busy.wait(started, delay)
+            except BaseException as exc:  # noqa: BLE001 - reported by the futures
+                if connection is not None:
+                    _rollback(connection)
                 if not is_busy(exc):
-                    raise
-                delay = self._busy.wait(started, delay)
-                continue
-            try:
-                result = func(connection)
-            except BaseException as exc:
-                _rollback(connection)
-                if not is_busy(exc):
+                    if len(writes) > 1:
+                        return False
                     full = _full_error(exc)
                     if full is not None:
-                        raise full from exc
-                    raise
-                delay = self._busy.wait(started, delay)
-                continue
-            while True:
-                try:
-                    connection.execute("COMMIT")
-                    return result
-                except BaseException as exc:
-                    if not is_busy(exc):
-                        _rollback(connection)
-                        full = _full_error(exc)
-                        if full is not None:
-                            raise full from exc
-                        raise
-                    if not connection.in_transaction:
-                        break
-                    delay = self._busy.wait(started, delay)
+                        full.__cause__ = exc
+                    writes[0].error = full or exc
+                    return True
             delay = self._busy.wait(started, delay)
+
+    @staticmethod
+    def _run_write(connection: sqlite3.Connection, write: _Write) -> None:
+        """Run one write in a savepoint; keep an error that ends only it.
+
+        Raises:
+            BaseException: The database is busy, or the error (a full disk)
+                ended the transaction.
+        """
+        connection.execute("SAVEPOINT queued_write")
+        try:
+            write.result = write.func(connection)
+        except BaseException as exc:
+            if is_busy(exc) or _full_error(exc) or not connection.in_transaction:
+                raise
+            connection.execute("ROLLBACK TO queued_write")
+            write.error = exc
+        connection.execute("RELEASE queued_write")
 
 
 def _log_busy(path: Path, waited: float) -> None:
@@ -637,24 +748,37 @@ def read_only(
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"No database at {path}")
-    if _is_wal_file(path):
+    entry = _open_file(path)
+    if entry is None and _is_wal_file(path):
         with contextlib.suppress(sqlite3.OperationalError):
             _recover(path, 0.0)
-    busy = _busy_wait(path)
+    if entry is not None:
+        entry.gate.begin_read()
+    try:
+        connection = _open_reader(path, entry, busy_timeout)
+        try:
+            yield connection
+        finally:
+            connection.close()
+    finally:
+        if entry is not None:
+            entry.gate.end_read()
+
+
+def _open_reader(
+    path: Path, entry: _OpenFile | None, busy_timeout: float
+) -> sqlite3.Connection:
+    """Return a connection inside a read transaction; wait while it is busy."""
+    busy = _newest_wait(entry) or _BusyWait(path, DEFAULT_WARN_INTERVAL, None)
     started = time.monotonic()
     delay = RETRY_DELAY_MIN
     while True:
         try:
-            connection = _open_recovering(path, busy_timeout)
-            break
+            return _open_recovering(path, busy_timeout)
         except sqlite3.OperationalError as exc:
             if not is_busy(exc):
                 raise
         delay = busy.wait(started, delay)
-    try:
-        yield connection
-    finally:
-        connection.close()
 
 
 def read(

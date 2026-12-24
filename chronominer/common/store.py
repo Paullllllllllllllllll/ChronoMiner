@@ -1287,9 +1287,12 @@ class _PlannedFile:
 
 
 def _changed_since_plan(item: _PlannedFile) -> bool:
-    """Whether the target's contents changed after the render planned it."""
+    """Whether another program changed the target after the render planned it.
+
+    The new rendering is already there when the transaction runs again.
+    """
     try:
-        return file_sha256(item.target.path) != item.current
+        return file_sha256(item.target.path) not in (item.current, item.sha256)
     except OSError:
         return True
 
