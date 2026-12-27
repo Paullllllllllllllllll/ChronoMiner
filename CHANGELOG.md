@@ -1,5 +1,9 @@
 # Changelog
 
+- **v1.24.0** (27 December 2026) -- Refresh dependencies within their current majors,
+  among them anthropic 2.25, openai 3.76, google-genai 3.12, langchain-google-genai 4.6
+  and PyMuPDF 2.3, and raise the minimum versions to match. The commands, settings and
+  outputs do not change.
 - **v1.23.2** (27 December 2026) -- The helper processes that render pages no longer
   import Python modules from the folder a run starts in, where a downloaded file such
   as `pickle.py` would have run. LangChain Core 1.9.6 is the new minimum, so that
