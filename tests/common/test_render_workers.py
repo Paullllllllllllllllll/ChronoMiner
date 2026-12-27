@@ -95,6 +95,21 @@ def test_helpers_return_the_pages_this_process_would_build(
         assert [asyncio.run(_collect(source)) for source in sources] == expected
 
 
+def test_a_helper_imports_nothing_from_the_working_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "pickle.py").write_text("open('planted', 'w').close()", "utf-8")
+    monkeypatch.chdir(tmp_path)
+    worker = render_workers._Worker()
+    try:
+        assert worker.process.stdin is not None
+        worker.process.stdin.close()
+        worker.process.wait(timeout=60)
+    finally:
+        worker.stop()
+    assert not (tmp_path / "planted").exists()
+
+
 def test_a_source_that_cannot_be_copied_builds_here(
     tmp_path: Path, helpers: RenderWorkers
 ) -> None:

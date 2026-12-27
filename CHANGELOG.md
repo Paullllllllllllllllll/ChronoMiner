@@ -1,5 +1,10 @@
 # Changelog
 
+- **v1.23.2** (27 December 2026) -- The helper processes that render pages no longer
+  import Python modules from the folder a run starts in, where a downloaded file such
+  as `pickle.py` would have run. LangChain Core 1.9.6 is the new minimum, so that
+  LangSmith uses meteorjson, a patched fork, in place of orjson, which has critical
+  flaws and no fixed release.
 - **v1.23.1** (24 December 2026) -- Reasoning effort `none` turns thinking off on the
   Claude models that think by default and allow it (Haiku 5.5, Opus 5, Sonnet 5, Sonnet
   5.5) and becomes `low` on those that always think (Opus 5.5 and 5.6, Sonnet 5.6,

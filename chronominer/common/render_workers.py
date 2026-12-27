@@ -56,7 +56,8 @@ class _Worker:
     def __init__(self) -> None:
         flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         self.process = subprocess.Popen(
-            [sys.executable, "-m", f"{__package__}.render_child"],
+            # -P: no module is imported from the folder the run starts in.
+            [sys.executable, "-P", "-m", f"{__package__}.render_child"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,

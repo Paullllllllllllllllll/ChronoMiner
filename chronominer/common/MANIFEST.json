@@ -35,7 +35,7 @@
     "provider_requests.py": "6145d6298c893332c7d5b3244c4d93c1a11f18e401fc32ab1fdd84ec9244017c",
     "rate_limit.py": "94be6a577b31fd644d19fd0fb408ca2ea89c52c094209e40a35548c489f6306e",
     "render_child.py": "d95faacaf3c4fcb49a0db8767c62c92b51e678190b43593e20a416f8545e8536",
-    "render_workers.py": "616d4ca7443a3dae185638b74a734320524d48338463c066f6e740674b966152",
+    "render_workers.py": "d247132c792d93a37cd1e10b2195f9db362e9d1f4adce8c9d4d6c8ce7efbdcf4",
     "request_options.py": "bf7214ea392ad01e2104d7d78160424c085230701ecc5cd44d2abc2f1a90c845",
     "responses.py": "95c4636bb6a7dde93776f67b63bf7ecda79ebf7c4c49c79cb903dad4958bf58c",
     "retry.py": "eb8cafe876d031d449ea42c1fd7a56ed858e163c9ce9c78a4df473babab9c43d",

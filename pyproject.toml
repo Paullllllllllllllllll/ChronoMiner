@@ -1,6 +1,6 @@
 [project]
 name = "chronominer"
-version = "1.23.1"
+version = "1.23.2"
 description = "Structured data extraction from text, images, and PDFs using schema-based LLM processing"
 requires-python = ">=3.13"
 license = "MIT"
@@ -15,7 +15,7 @@ dependencies = [
     # client library)
     "httpx2>=2.16",
     "langchain-anthropic>=1.9.0",
-    "langchain-core>=1.9.1",
+    "langchain-core>=1.9.6",
     "langchain-google-genai>=4.5.4",
     "langchain-openai>=1.8.7",
     "openai>=3.65,<4",
