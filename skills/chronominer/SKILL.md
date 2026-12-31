@@ -47,7 +47,9 @@ evidence. For an existing run, start with the relevant operation below.
 ## Check line ranges
 
 Before generating, editing or adjusting ranges, read "Line Ranges".
-`ranges generate` cuts by token count and can split entries. Run
+Preview `ranges generate` with `--dry-run`. It replaces the range file and
+earlier decisions. Preserve manual edits before proceeding.
+Generated token cuts can split entries. Run
 `ranges adjust` before extracting from generated ranges. Adjustment
 rewrites the file beside the input, even with a separate output folder.
 Check that every boundary has a decision. Read the first nonempty line at
@@ -66,7 +68,7 @@ adjustment.
   check `items_failed`, `items_refused` and `items_blocked`, explain
   `items_skipped` and verify new or reused answers in `classifications`.
 - For changed inputs, schemas or image settings, read "Resume". To redo
-  individual chunks, read "Repair" and dry-run `repair` first. Match
+  individual chunks, read "Repairing chunks" and dry-run `repair` first. Match
   `repaired` and `failed` to the selection and inspect the stored results.
 - Before submitting or collecting batches, read "Batch Processing".
   Run `batch check --input <output folder> --wait`. Check `pending`,

@@ -2,28 +2,22 @@
 
 <img src="assets/logo.svg" alt="ChronoMiner logo" width="64" align="right">
 
-ChronoMiner extracts structured data from text files, images and PDFs with language
-models. A JSON schema describes the entries to find, such as the items of a price list
-or the households of a census return; the model reads each chunk of a source and
-returns the entries as JSON. Model calls run on OpenAI, Anthropic, Google and
-OpenRouter models and on OpenAI-compatible endpoints that you name in the settings.
-The commands serve scripts and agents; `chronominer ui` walks you through a run in the
-terminal. Please report bugs on the
-[GitHub issue tracker](https://github.com/Paullllllllllllllllll/ChronoMiner/issues).
+ChronoMiner extracts structured records from text, images and PDFs using a
+JSON schema. Each chunk produces entries in `chronominer.sqlite`. For example,
+`prices.txt` with `--output out` produces `out/prices_output.json` and, on
+request, a CSV. Resume from the database or render the files again without
+model calls. Classification records decisions alongside the extraction.
 
-## Overview
-
-An item is one text (`.txt`, `.md`), image or PDF file, cut into chunks: the line
-ranges of a text, the image, the pages of a PDF. Each chunk is one model request and
-one unit of the item's document in the database `chronominer.sqlite` of the output
-folder, committed with the provider response and its parsed entries as soon as the
-answer arrives. `{stem}_output.json` and, on request, a CSV are rendered from the
-database, so an interrupted run resumes from it and `render` rewrites the files
-without model calls. For `prices.txt` and `--output out`, a run writes
-`out/prices_output.json` and `out/chronominer.sqlite`. The `classify` commands ask
-a decision model a [classifier](#classifiers)'s questions about chunks, entries or
-whole documents and record the answers in the same database, without changing the
-extraction.
+- [Install](#installation) and [try a run](#quick-start) or use the
+  [guided UI](#guided-ui).
+- [Choose a schema](#schemas), [check line ranges](#line-ranges) or
+  [classify entries](#classifiers).
+- [Resume](#resume), [repair selected units](#repairing-chunks) or
+  [collect batches](#batch-processing).
+- [Find outputs](#output-contract), [query the store](#store) or
+  [interpret a result](#exit-codes-and-json-summary).
+- [Commands](#command-reference) | [Settings](#settings-file) |
+  [Agent skill](#agent-skill) | [Development](#development)
 
 ## Installation
 
@@ -45,10 +39,15 @@ each provider (`api_keys:`); the defaults are `OPENAI_API_KEY`, `ANTHROPIC_API_K
 
 ## Quick Start
 
+Preview the plan before sending data to a provider. The other commands are
+examples. Keep `--dry-run` on `ranges generate` until you have saved any
+[manual range edits](#line-ranges).
+
 ```bash
+uv run chronominer extract --schema price_list_entries --input list.txt --output out --dry-run --json
 uv run chronominer extract --schema price_list_entries --input list.txt --output out
 uv run chronominer extract --schema wage_records --input sources --all --formats csv
-uv run chronominer ranges generate --input texts --chunk-tokens 3000
+uv run chronominer ranges generate --input texts --chunk-tokens 3000 --dry-run
 uv run chronominer extract --schema trade_records --input portbook.txt --chunking adjust
 uv run chronominer extract --schema census_households --input scans --select 1-3 --dry-run --json
 uv run chronominer classify entries --classifier commodity_group --input out
@@ -473,26 +472,17 @@ entries, even outside `--pages`.
 
 ## Guided UI
 
-`chronominer ui` asks first for the task, one of the commands above. An extraction
-then asks for the input, the type and, for a folder of several items, `Which items?`
-(all, by number or range, by name search, or from the list), then chunking, the units
-to extract (`Which pages?`, `Which line ranges?` or `Which chunks?`: all, or a range in
-the `--pages` syntax), output and formats, model, prompt and context (response
-format, schema, context and context image), page images, the decision-model
-pre-pass (its model, API and endpoint only when it is on) and the run options, whose
-`Parallel requests:` is asked only for a synchronous run; a step appears only for the
-inputs that use it. The context is `Automatic (sidecar)`, with a fallback for items
-without a sidecar, `Topics as text`, `A text file` or `None`. Every list offers Back,
-a text or path prompt takes `<` as Back, settings defaults are preselected, and
-answers act like flags over them; an input that holds nothing to process asks for the
-path again. The review screen marks settings defaults with `(s)`, names on its
-`access` line how the model calls authenticate (the provider's API key variable),
-shows the condition warnings, previews the plan without API calls and prints the
-equivalent command. It offers Run, Edit a step, Copy command and quit, and Quit; Run
-is withheld while the plan fails and while an API key variable the run needs is unset
-(the review names it), though a dry run works without keys. The UI needs an
-interactive terminal, else it exits with code 2; otherwise its exit codes are those
-of the chosen task's command.
+Run `uv run chronominer ui` to extract, generate or adjust ranges, manage batches,
+repair chunks, render or drop documents. Use the [CLI](#command-reference) for classification.
+
+The wizard uses the defaults in the [settings file](#settings-file). Choose Back
+to revise a selection. Review the plan and the equivalent command before
+running it. You can edit a step or copy the command and quit.
+The review marks settings defaults with `(s)`. A failed plan or a missing
+key blocks the run. You can preview a plan without a key.
+
+The UI needs an interactive terminal. It exits with code 2 without one.
+A run returns the exit code of the selected command.
 
 ## Settings File
 
@@ -645,10 +635,13 @@ reduced to one type, and Google as `response_schema`. OpenRouter receives a
 `response_format` without `strict`, so enforcement depends on OpenRouter and the
 routed model. `--openrouter-provider NAME` adds OpenRouter's routing object
 `{"order": [NAME], "allow_fallbacks": false, "require_parameters": true}` as
-`provider` to every model request, so one provider serves the run and a request
-it cannot serve fails instead of going to another provider. Decision-model
-requests (`--decisions`) go to OpenRouter's decision API, which the pin does not
-reach. A given `--presence-penalty`, `--frequency-penalty`, `--top-k`, `--min-p`
+`provider` to OpenRouter generation requests. If that provider cannot serve a
+request, the request fails. This setting does not route decision requests.
+For those, `--decision-provider` overrides the choice inferred from the model
+name and `--decision-endpoint` sets the URL. See the
+[decision pre-pass](#decision-pre-pass).
+
+A given `--presence-penalty`, `--frequency-penalty`, `--top-k`, `--min-p`
 or `--repetition-penalty` goes only where the model takes it: all five to
 OpenRouter and custom endpoints, the two penalties and `top_k` to Google models
 that take a temperature, `top_k` to Anthropic requests without thinking for such
@@ -885,6 +878,10 @@ as rules that hold across the source. The tool warns when the context exceeds
 4,000 characters.
 
 ## Line Ranges
+
+**Save manual edits before regenerating ranges.** A successful `ranges generate`
+replaces the range file and earlier boundary decisions. Preview the selection
+with `--dry-run` and check the existing files before you proceed.
 
 `ranges generate` writes `{stem}_line_ranges.txt` beside every text file of its input;
 a text that yields no range fails and keeps its stored ranges and file. Each line
@@ -1153,7 +1150,7 @@ Ctrl+C, after writing the counts so far.
 unfinished batch of each provider whose key is set (`--all`), or the open submissions
 below a folder (`--input`), whose chunks return to pending.
 
-## Repair
+## Repairing chunks
 
 `repair --input PATH` takes a folder, a database or one file, whose document it finds
 in the nearest `chronominer.sqlite` at or above it; a file no database records exits
@@ -1291,6 +1288,9 @@ benchmark runs) is available from the author upon request.
 [CHANGELOG.md](CHANGELOG.md) describes each release.
 
 ## Contact
+
+Report bugs on the
+[issue tracker](https://github.com/Paullllllllllllllllll/ChronoMiner/issues).
 
 ChronoMiner is written and maintained by Paul Götz, Department of Sociology,
 University of Zurich. Write to

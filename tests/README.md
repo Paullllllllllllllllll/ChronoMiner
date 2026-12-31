@@ -110,8 +110,8 @@ and compare everything a run produces with golden files.
   invoked. It translates the case vocabulary (`extract`,
   `generate_line_ranges`, `adjust_line_ranges`, `check_batches`,
   `cancel_batches`, `repair` and keywords such as `schema`, `input` and
-  `chunking`) into `chronominer` arguments; `--json` and `--settings` are
-  always passed. The returned `RunResult` holds the exit code, the JSON
+  `chunking`) into `chronominer` arguments. It passes `--settings` and adds
+  `--json` unless `json=False`. `RunResult` holds the exit code, the JSON
   summary line, the console output, the files the run created and the
   requests the fake chat model received.
 - The autouse `fake_llm` fixture replaces the provider classes with a
