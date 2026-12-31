@@ -368,7 +368,7 @@ further request.
 | 1 | an item failed (refused items included), another run leases an item (the final message names each blocked item with its reason and a lease with its expiry; an item waiting for a batch is named but does not change the exit code), a repaired chunk stayed unrepaired, a batch failed or waits unresolved, `batch check --wait` reached `--wait-hours` with batches pending, a cancellation failed, a file could not be rendered or its document was held by another run, `drop` refused a document, a `classify` request failed or a document to classify was refused or leased, or an unexpected error |
 | 2 | usage or configuration error: invalid flags or settings, an unknown schema, an unset API key variable (outside a dry run), a provider without a batch API under `--batch`, a model without image input for image or PDF items, no items in the input, a folder of several items without `--all`, `--select` or `--files`, a `--select` or `--files` that matches no item or stored document, a missing input path or folder, no store at the `drop` input, two inputs that share one output, an unknown classifier or one of another unit, `classify --chunking adjust`, a missing line-ranges file under `classify --chunking line-ranges`, a line-ranges file with context lines under `ranges adjust` or `--chunking adjust`, no document to classify, a database without schema version, newer than the tool, unreadable or due a schema step while another run holds a lease |
 | 3 | stopped: a provider serves no further calls of the run (`extract`, `ranges adjust`, `repair`, `classify`); the run ends at once, the chunks, ranges and documents it did not reach stay as they were and a rerun resumes them; the error line names the reason and what was left, and the code wins over 0, 1 and 4 |
-| 4 | `extract`: every request of a chunk's call went out and was not answered within `timeouts.request` (`retry.timeout_attempts` read timeouts; connect and pool timeouts, a call past `retry.page_timeout` and a proxy's 5xx exit 1); the chunk is stored as failed with the error type `call_timeout` (synchronous `repair` stores the same type and exits 1), the run's other chunks and items are finished and stored, and an error line names each such chunk with its item; a rerun would send the same request and wait as long again (see the agent skill's Troubleshooting for the ways out); the code rests on `timeouts.request` being shorter than any cutoff of a proxy in front of the provider, and it wins over 1 |
+| 4 | A chunk in `extract` timed out on every attempt. The run stores the other chunks and reports each timeout with the input and chunk number (see [Chunk timeouts](#chunk-timeouts)). This code takes precedence over 1. |
 | 130 | interrupted (Ctrl+C, or Ctrl+Break on Windows) |
 
 Each command's `--help` lists its own exit codes. Progress, warnings and errors go to
@@ -455,6 +455,21 @@ item opened last (`chunks processed, item 3/12`); its ETA, from the chunk rate, 
 only during the last item and is null otherwise. A wait counts the submissions finished
 of those it has seen (`batches`) before each sleep. The file is replaced at most every
 15 seconds, and a write that fails is skipped without affecting the run.
+
+### Chunk timeouts
+
+A chunk gets the error type `call_timeout` when every attempt
+(`retry.timeout_attempts`) exceeds the read timeout `timeouts.request`.
+This yields exit 4 for `extract` and exit 1 for synchronous `repair`. A
+connection or pool timeout, a call exceeding `retry.page_timeout` or a proxy
+returning a 5xx error can instead make `extract` exit 1.
+
+An unchanged retry sends the same request with the same deadline. Increase
+`timeouts.request` within the proxy's time limit, or lower `--reasoning-effort`.
+Resume to retry failed chunks and keep finished ones. To change the size of
+stored chunks with `--chunk-tokens` or new line ranges, select only the affected
+input with `--files` and use `extract --force`. This resets all its chunks and
+entries, even outside `--pages`.
 
 ## Guided UI
 
@@ -738,6 +753,10 @@ of the CSV. Keep your schemas in a folder of your project and name it with
 `schema_version`, a top-level text of the file, is reported with the outputs (see
 [Output Contract](#output-contract)).
 
+Specify conventions and placeholders in each field's description. The prompt
+asks for values that the input supplies or directly implies, and for `null`
+or the specified placeholder when the source lacks the information.
+
 ### Decision pre-pass
 
 With `--decisions shadow` or `apply`, a decision model answers one question per
@@ -758,6 +777,10 @@ was validated on: `decisions.thresholds` maps a request fingerprint (the hash of
 tool, provider, model, endpoint, question and image settings) to the threshold, and
 `apply` without an entry for the run's fingerprint records only and names the
 fingerprint in a warning. `repair --skipped` extracts skipped chunks.
+
+If the pre-pass fails, extraction continues with a warning and the affected
+chunks lack a decision. Check for missing `decision_probability` values in
+the selected rows of `chunks`. A rerun leaves finished chunks alone.
 
 ## Classifiers
 
@@ -857,6 +880,10 @@ the request, the context image included, exceeds the payload limit of the model'
 family (OpenAI 50 MB, Anthropic 10 MB, Gemini 20 MB) or when a Gemini request's
 images and prompt text together exceed 20 MB.
 
+The prompt applies the extraction context to every entry. Write the context
+as rules that hold across the source. The tool warns when the context exceeds
+4,000 characters.
+
 ## Line Ranges
 
 `ranges generate` writes `{stem}_line_ranges.txt` beside every text file of its input;
@@ -917,6 +944,28 @@ extraction. The adjust context follows the lookup of
 [Inputs and Chunking](#inputs-and-chunking) with the suffix `_adjust_context.txt`;
 under `extract --chunking adjust` a `--context` text or file and the
 `--fallback-context` serve the boundary decisions too.
+
+### Checking adjusted ranges
+
+A token cut can fall inside an entry. To check boundaries before extraction,
+run `ranges adjust` separately. Both adjustment commands rewrite the range
+file beside the input. The final layout removes overlaps and closes gaps
+between retained ranges while preserving deletions.
+
+1. Describe the actual entry openings in the adjustment context. If the
+   template says that an imperative begins an entry but the source uses a
+   title followed by instructions, explain that the title starts the entry
+   and an imperative inside it does not. For long entries, a wider initial
+   window such as `--context-window 24` can save repeated requests.
+2. Check the `ranges` view for failed or missing decisions. A generated
+   range can have status `done` before it has an `adjusted_start`. Read
+   the first nonempty line at every retained start in the final file. If it
+   falls inside an entry, correct the context or widen the window and repeat
+   the adjustment. Check any range left separate after the merge limit.
+3. Add any `context` lines to the final ranges. Run `extract` with
+   `--chunking line-ranges --dry-run --json` and check `line_ranges` and
+   `chunks` for each item. After extraction, compare the `context_ranges`
+   of each record in `_output.json` with the intended context.
 
 ## Output Contract
 
@@ -1077,6 +1126,10 @@ submission, and `--adopt BATCH_ID` or `--abandon SUBMISSION_ID` settles it.
 one the provider cannot find); the batch is not cancelled, and a run submits its
 chunks again.
 
+Run `--adopt` or `--abandon` once, directly. A wrapper that retries a command
+could repeat the decision. Before giving up a submission, check its status
+with the provider to avoid paying twice for the same chunks.
+
 `extract --batch` followed by `batch check --input DIR --wait` submits and collects in
 one job. The wait checks again every `--poll-minutes` until no submission is pending
 and starts no check after `--wait-hours`; a check that is running then finishes. A
@@ -1141,15 +1194,19 @@ refused. A text item cut with `--chunking auto` keeps its stored
 line ranges on resume, also under another model or `--chunk-tokens`. To resume, run
 the same command again: the state lives in the database, not in the rendered files.
 
+To keep completed chunks after a refusal, restore the original input, schema
+and image settings. For a partial image or PDF, use the original model family.
+If a document is `unstored` because a rendered file contains manual edits,
+preserve the file elsewhere before rerunning the extraction.
+
 ## Agent Skill
 
-`skills/chronominer/` holds a skill for coding agents such as Claude Code. `SKILL.md`
-gives the steps of a job (dry run, sample, run, verify), the conventions for
-options, schemas, context files, the decision pre-pass and classifiers, and a
-troubleshooting table; `REFERENCE.md` covers line ranges, page images and store
-queries. To install it, copy or link the folder into the agent's skills folder, for
-Claude Code `~/.claude/skills/chronominer/`. The skill runs the tool from a clone set
-up as in Installation and defers to this README and `--help` for flags and behavior.
+Copy or link `skills/chronominer/` into your agent's skills directory
+(`~/.claude/skills/chronominer/` for Claude Code). Give the agent the path to
+the clone set up under [Installation](#installation). The skill uses this
+README for extraction, boundary checks, classification, batch processing,
+repair and store queries. It checks each command's result against the
+requested documents or units.
 
 ## Architecture
 
