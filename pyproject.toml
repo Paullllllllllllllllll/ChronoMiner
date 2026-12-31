@@ -1,6 +1,6 @@
 [project]
 name = "chronominer"
-version = "1.24.0"
+version = "1.25.0"
 description = "Structured data extraction from text, images, and PDFs using schema-based LLM processing"
 requires-python = ">=3.13"
 license = "MIT"
@@ -18,7 +18,7 @@ dependencies = [
     "langchain-core>=1.9.6",
     "langchain-google-genai>=4.6",
     "langchain-openai>=1.8.7",
-    "openai>=3.76,<4",
+    "openai>=3.77,<4",
     "Pillow>=13.0",
     "prompt-toolkit>=3.0",
     "pydantic>=2.14.4",
@@ -34,12 +34,13 @@ chronominer = "chronominer.__main__:main"
 
 [project.optional-dependencies]
 dev = [
-    "numpy>=2.5",
+    "numpy>=2.6",
     "pytest>=9.2",
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1",
     "coverage>=7.18.0",
-    "mypy>=2.4",
+    # mypy 2.5 rejects the shared model catalog return type in strict mode.
+    "mypy>=2.4,<2.5",
     "ruff>=0.17.6",
     "types-PyYAML>=6.0.12.20261226",
 ]
@@ -50,6 +51,9 @@ packages = ["chronominer"]
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.uv]
+constraint-dependencies = ["langsmith>=0.18.3", "pyasn1>=0.6.5"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -125,7 +129,7 @@ docstring-code-format = false
 [tool.deptry]
 # Treat the dev extra as development dependencies (pytest, mypy, ruff and
 # type stubs are not imported in the shipped source tree).
-pep621_dev_dependency_groups = ["dev"]
+optional_dependencies_dev_groups = ["dev"]
 # tests/ holds test-only imports that are intentionally undeclared.
 extend_exclude = ["tests"]
 

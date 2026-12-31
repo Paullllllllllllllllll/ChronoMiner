@@ -1,5 +1,8 @@
 # Changelog
 
+- **v1.25.0** (31 December 2026) -- Update the OpenAI SDK to 3.77 and NumPy for
+  development to 2.6. The uv resolver now requires LangSmith 0.18.3 or later for
+  meteorjson and pyasn1 0.6.5 or later for its decoding fixes.
 - **v1.24.0** (27 December 2026) -- Refresh dependencies within their current majors,
   among them anthropic 2.25, openai 3.76, google-genai 3.12, langchain-google-genai 4.6
   and PyMuPDF 2.3, and raise the minimum versions to match. The commands, settings and
